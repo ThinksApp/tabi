@@ -1,0 +1,17 @@
+{$TABI_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	# Solo la API pública del contrato; /v1/admin queda fuera de internet en el MVP.
+	@public path /health /v1/tf/*
+	handle @public {
+		reverse_proxy api:8000
+	}
+	handle {
+		respond 404
+	}
+}

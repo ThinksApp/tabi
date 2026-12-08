@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 1 aprobada; siguiente: Fase 2a (por iniciar, espera luz verde)
+**Última actualización:** 2026-12-08 · **Fase actual:** 2a (núcleo local) completa; siguiente: repo GitHub + VM Vultr (requieren autorización) y Fase 2b
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
@@ -36,7 +36,9 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 | 17 | Roadmap | Preliminar (sección 11 del doc 02) |
 | 19 | Registro de decisiones | ✓ `docs/03-registro-decisiones.md` |
 | 20 | Checkpoint | ✓ este archivo |
-| 3, 4, 8–10, 12–15, 18 | Requerimientos, código, scripts, infraestructura, pruebas, manuales, backlog | Pendientes (Fases 2–4) |
+| 8, 9, 10 | Código, migraciones, infraestructura | Parcial: esqueleto API/worker, migración 0001 con RLS, Docker Compose + Caddy (Fase 2a) |
+| 12 | Pruebas | Parcial: 35 pruebas de aislamiento, privilegios, idempotencia y auditoría, en verde (2026-12-08) |
+| 3, 4, 13–15, 18 | Requerimientos, código, scripts, infraestructura, pruebas, manuales, backlog | Pendientes (Fases 2–4) |
 
 ## Decisiones
 - **Aceptadas (2026-12-08):** ADR-001 a ADR-009, todos. Ver `docs/03-registro-decisiones.md`.
@@ -53,5 +55,15 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 - Vigencia y reglamento de la Ley 21.719; aplicabilidad de la Ley 21.663 (con abogado).
 - Licencia de uso de SBODemoCL para demostraciones comerciales.
 
-## Próximo paso
-**Fase 2a**, pendiente de luz verde: crear el repo `ThinksApp/tabi` (privado), Docker Compose, el endurecimiento de la VM Vultr (la VM la crea Francisco: implica un gasto) y las migraciones con RLS y pruebas de aislamiento.
+## Fase 2a — hecho (2026-12-08)
+- Repo git local en `tabi/` (rama main, sin remoto todavía).
+- `db/bootstrap_roles.sql`: 6 roles sin superusuario; solo `tabi_admin` omite RLS.
+- `migrations/sql/0001_base.sql`: todas las tablas del modelo, RLS forzado en toda tabla con `tenant_id` (excepto `integration_keys`, a propósito), privilegios mínimos y `audit_log` encadenada y de solo inserción.
+- `src/tabi/db.py`: `tenant_transaction()` fija el tenant solo durante la transacción.
+- Pruebas: `scripts/pruebas_wsl.sh` (WSL Ubuntu, PostgreSQL 14 de prueba en `~/tabi-pgtest:55432`, venv `~/tabi-venv`, credenciales en `.env.test`, que no se versiona). Windows no alcanza la red de WSL, por eso las pruebas corren dentro de WSL.
+- Docker Compose y Caddy escritos, pero **no probados** (no hay Docker usable en este equipo). Se prueban en la VM.
+
+## Próximo paso (requiere autorización de Francisco)
+1. Crear el repo privado `ThinksApp/tabi` en GitHub y subir `main`.
+2. Contratar la VM Vultr Santiago (gasto) y endurecerla; luego `docker compose up` y pruebas allí con PostgreSQL 16.
+3. Fase 2b: SM360 multiempresa, fotos diarias de cartera, Metrics API y generador de datos sintéticos.

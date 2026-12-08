@@ -1,0 +1,27 @@
+[project]
+name = "tabi"
+version = "0.1.0"
+description = "ThinksApp Agentic Business Intelligence: núcleo de agentes entre SmartMetrics360 y ThinksFlow"
+requires-python = ">=3.10"  # producción: 3.12 (Dockerfile); pruebas en WSL: 3.10
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "sqlalchemy>=2.0.36,<2.1",
+  "psycopg[binary]>=3.2,<4",
+  "alembic>=1.14,<2",
+  "pydantic-settings>=2.6,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9", "httpx>=0.27,<1"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

@@ -1,0 +1,75 @@
+# TABI en una VM (Vultr Santiago, ADR-001).
+#   cp .env.example .env   # completar contraseñas
+#   docker compose up -d db
+#   docker compose run --rm migrate
+#   docker compose up -d
+#
+# Solo Caddy publica puertos (80/443). PostgreSQL, la API y el worker quedan en la red interna.
+name: tabi
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: tabi
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}
+      TABI_OWNER_PASSWORD: ${TABI_OWNER_PASSWORD:?Falta TABI_OWNER_PASSWORD}
+      TABI_RUNTIME_PASSWORD: ${TABI_RUNTIME_PASSWORD:?Falta TABI_RUNTIME_PASSWORD}
+      TABI_API_PASSWORD: ${TABI_API_PASSWORD:?Falta TABI_API_PASSWORD}
+      TABI_ADMIN_PASSWORD: ${TABI_ADMIN_PASSWORD:?Falta TABI_ADMIN_PASSWORD}
+      SM360_INGEST_PASSWORD: ${SM360_INGEST_PASSWORD:?Falta SM360_INGEST_PASSWORD}
+      SM360_READER_PASSWORD: ${SM360_READER_PASSWORD:?Falta SM360_READER_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - ./db:/tabi/db:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tabi"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      TABI_MIGRATIONS_DATABASE_URL: postgresql+psycopg://tabi_owner:${TABI_OWNER_PASSWORD}@db:5432/tabi
+    depends_on:
+      db: { condition: service_healthy }
+    profiles: ["tools"]
+
+  api:
+    build: .
+    environment:
+      TABI_DATABASE_URL: postgresql+psycopg://tabi_api:${TABI_API_PASSWORD}@db:5432/tabi
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["python", "-m", "tabi.worker.main"]
+    environment:
+      TABI_DATABASE_URL: postgresql+psycopg://tabi_runtime:${TABI_RUNTIME_PASSWORD}@db:5432/tabi
+      TABI_KILL_SWITCH: ${TABI_KILL_SWITCH:-off}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    environment:
+      TABI_DOMAIN: ${TABI_DOMAIN:?Falta TABI_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:
