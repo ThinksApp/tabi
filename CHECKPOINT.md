@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2a (núcleo local) completa; siguiente: repo GitHub + VM Vultr (requieren autorización) y Fase 2b
+**Última actualización:** 2026-12-08 · **Fase actual:** 2a (núcleo local) completa; siguiente: VM Vultr (requiere autorización y gasto) y Fase 2b
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
@@ -56,7 +56,7 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 - Licencia de uso de SBODemoCL para demostraciones comerciales.
 
 ## Fase 2a — hecho (2026-12-08)
-- Repo git local en `tabi/` (rama main, sin remoto todavía).
+- Repo: github.com/ThinksApp/tabi (privado), rama `main`; copia local en `tabi/`.
 - `db/bootstrap_roles.sql`: 6 roles sin superusuario; solo `tabi_admin` omite RLS.
 - `migrations/sql/0001_base.sql`: todas las tablas del modelo, RLS forzado en toda tabla con `tenant_id` (excepto `integration_keys`, a propósito), privilegios mínimos y `audit_log` encadenada y de solo inserción.
 - `src/tabi/db.py`: `tenant_transaction()` fija el tenant solo durante la transacción.
@@ -64,6 +64,6 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 - Docker Compose y Caddy escritos, pero **no probados** (no hay Docker usable en este equipo). Se prueban en la VM.
 
 ## Próximo paso (requiere autorización de Francisco)
-1. Crear el repo privado `ThinksApp/tabi` en GitHub y subir `main`.
+1. ~~Crear el repo privado en GitHub~~ (hecho el 2026-12-08).
 2. Contratar la VM Vultr Santiago (gasto) y endurecerla; luego `docker compose up` y pruebas allí con PostgreSQL 16.
 3. Fase 2b: SM360 multiempresa, fotos diarias de cartera, Metrics API y generador de datos sintéticos.
