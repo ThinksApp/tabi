@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: TABI API
+  version: 1.0.0-draft
+  description: |
+    API del núcleo TABI. Dos grupos:
+    - /v1/tf/*    : integración con gestores de acciones (ThinksFlow). Autenticación HMAC por instalación.
+    - /v1/admin/* : operación (agentes, hallazgos, ejecuciones). Autenticación HMAC con scope admin (MVP);
+                    usuarios con MFA en Fase 6 (Centro de Inteligencia).
+
+    Firma (todas las rutas):
+      X-TABI-Key-Id:    identificador de la clave (ligada a un tenant y a scopes)
+      X-TABI-Timestamp: segundos Unix (ventana ±300 s)
+      X-TABI-Nonce:     16+ bytes aleatorios en hex (uso único, 10 min)
+      X-TABI-Signature: hex(HMAC-SHA256(secret, METHOD + "\n" + PATH_WITH_QUERY + "\n" + TIMESTAMP + "\n" + NONCE + "\n" + hex(SHA256(body))))
+    Todo POST exige Idempotency-Key (UUID); repetirla devuelve la respuesta original durante 24 h.
+    El tenant se deduce de la clave; nunca del cuerpo ni de la URL.
+servers:
+  - url: https://tabi.thinksapp.cl
+security:
+  - tabiHmac: []
+paths:
+  /v1/tf/actions:
+    get:
+      summary: Trae acciones nuevas o modificadas para el gestor de acciones (pull)
+      parameters:
+        - { name: cursor, in: query, schema: { type: string }, description: "Cursor opaco devuelto en la llamada anterior; vacío = desde el inicio" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: Lote ordenado por versión
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, has_more]
+                properties:
+                  items: { type: array, items: { $ref: 'action.v1.schema.json' } }
+                  next_cursor: { type: string }
+                  has_more: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/tf/actions/{action_id}/decision:
+    post:
+      summary: Registra la aprobación o el rechazo humano de una acción propuesta
+      parameters: [ { $ref: '#/components/parameters/ActionId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, decided_by, expected_version]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                decided_by: { type: string, format: email, description: "Usuario autenticado en TF (SEC-001)" }
+                reason: { type: string, maxLength: 500, description: "Obligatorio si REJECT" }
+                owner_email: { type: string, format: email, description: "Permite reasignar responsable al aprobar" }
+                due_date: { type: string, format: date }
+                expected_version: { type: integer, description: "Control de concurrencia optimista" }
+      responses:
+        '200': { description: Acción actualizada, content: { application/json: { schema: { $ref: 'action.v1.schema.json' } } } }
+        '409': { description: La acción cambió (versión distinta) o ya fue decidida }
+        '422': { description: Validación fallida }
+  /v1/tf/actions/{action_id}/ack:
+    post:
+      summary: Confirma que el gestor creó la tarea correspondiente
+      parameters: [ { $ref: '#/components/parameters/ActionId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id, project_id]
+              properties:
+                task_id: { type: string, examples: ["TAR-000123"] }
+                project_id: { type: string, examples: ["POI-0042"] }
+      responses:
+        '200': { description: OK (idempotente si se repite el mismo task_id) }
+        '409': { description: La acción ya tiene otra tarea asociada }
+  /v1/tf/actions/{action_id}/events:
+    post:
+      summary: Informa cambios de estado y avance de la tarea
+      parameters: [ { $ref: '#/components/parameters/ActionId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [event_type, occurred_at, actor]
+              properties:
+                event_type: { type: string, enum: [STATUS_CHANGED, PROGRESS_UPDATED, COMMENT_ADDED, EVIDENCE_ATTACHED, OWNER_CHANGED, DUE_DATE_CHANGED] }
+                occurred_at: { type: string, format: date-time }
+                actor: { type: string, format: email }
+                task_status: { type: string, description: "Estado nativo de TF (p. ej. 'En ejecución', 'Completada')" }
+                progress_pct: { type: number, minimum: 0, maximum: 100 }
+                comment: { type: string, maxLength: 2000 }
+                evidence_url: { type: string, format: uri }
+      responses:
+        '202': { description: Aceptado }
+  /v1/admin/agents/{agent_instance_id}/suspend:
+    post:
+      summary: Suspende un agente de inmediato (kill switch)
+      parameters: [ { name: agent_instance_id, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } } }
+      responses: { '200': { description: Suspendido } }
+  /v1/admin/agents/{agent_instance_id}/resume:
+    post:
+      summary: Reactiva un agente
+      parameters: [ { name: agent_instance_id, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '200': { description: Activo } }
+  /v1/admin/agents/{agent_instance_id}/runs:
+    post:
+      summary: Ejecuta el agente a demanda (encola)
+      parameters: [ { name: agent_instance_id, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses: { '202': { description: Encolado, content: { application/json: { schema: { type: object, properties: { run_id: { type: string, format: uuid } } } } } } }
+  /v1/admin/findings:
+    get:
+      summary: Lista hallazgos del tenant
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { type: string } }
+        - { name: agent_code, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses: { '200': { description: Lista paginada de hallazgos (finding.v1) } }
+  /v1/admin/findings/{finding_id}/explain:
+    get:
+      summary: Por qué se generó, qué datos lo sustentan, qué se recomienda y quién es responsable
+      parameters: [ { name: finding_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        '200':
+          description: Hallazgo con observaciones, evidencias, acciones, verificaciones y trazabilidad de la ejecución
+  /v1/admin/runs/{run_id}:
+    get:
+      summary: Detalle de una ejecución (tiempos, tokens, costo, errores)
+      parameters: [ { name: run_id, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    tabiHmac:
+      type: apiKey
+      in: header
+      name: X-TABI-Signature
+      description: Ver la descripción general (firma HMAC más Key-Id, Timestamp y Nonce).
+  parameters:
+    ActionId: { name: action_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Unauthorized: { description: Firma inválida, expirada, nonce repetido o scope insuficiente }

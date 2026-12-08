@@ -1,0 +1,133 @@
+openapi: 3.1.0
+info:
+  title: SmartMetrics360 Metrics API (cobranzas)
+  version: 1.0.0-draft
+  description: |
+    API de solo lectura que SM360 expone a consumidores autorizados (TABI u otros).
+    Cualquier BI que implemente este contrato puede alimentar al Agente de Cobranzas.
+    - Todas las cifras son cálculos determinísticos de SM360 (SQL), con la fecha de los datos (data_as_of).
+    - Red interna en el MVP (no publicada a internet); token de servicio por consumidor + tenant fijado por el token.
+    - Montos en la moneda local del tenant (currency); días calculados contra as_of.
+servers:
+  - url: http://sm360-core:8000
+security:
+  - serviceToken: []
+paths:
+  /v1/collections/freshness:
+    get:
+      summary: Estado de actualización de los datos de cobranza
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenant_id, last_sync_at, last_snapshot_date, source_system, status]
+                properties:
+                  tenant_id: { type: string }
+                  last_sync_at: { type: string, format: date-time }
+                  last_snapshot_date: { type: string, format: date }
+                  source_system: { type: string, examples: ["SAP_B1_MSSQL"] }
+                  status: { type: string, enum: [OK, STALE, FAILED] }
+                  last_error: { type: [string, "null"] }
+  /v1/collections/open-items:
+    get:
+      summary: Documentos abiertos (cartera) a una fecha, desde la foto diaria
+      parameters:
+        - { name: as_of, in: query, required: true, schema: { type: string, format: date } }
+        - { name: overdue_only, in: query, schema: { type: boolean, default: false } }
+        - { name: customer_code, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data_as_of, currency, items, totals]
+                properties:
+                  data_as_of: { type: string, format: date-time }
+                  currency: { type: string }
+                  totals:
+                    type: object
+                    properties:
+                      open_amount: { type: number }
+                      overdue_amount: { type: number }
+                      overdue_pct: { type: number }
+                      by_bucket: { type: object, additionalProperties: { type: number }, description: "0, 1-30, 31-60, 61-90, >90" }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [doc_entry, doc_num, doc_type, customer_code, doc_date, due_date, total_amount, open_amount, days_overdue, bucket]
+                      properties:
+                        doc_entry: { type: integer }
+                        doc_num: { type: integer }
+                        doc_type: { type: string, enum: [INVOICE, DOWN_PAYMENT, DEBIT_NOTE] }
+                        customer_code: { type: string }
+                        customer_name: { type: string }
+                        doc_date: { type: string, format: date }
+                        due_date: { type: string, format: date }
+                        total_amount: { type: number }
+                        open_amount: { type: number }
+                        days_overdue: { type: integer }
+                        bucket: { type: string }
+                        sales_person: { type: [string, "null"] }
+                  next_cursor: { type: [string, "null"] }
+  /v1/collections/payment-behavior:
+    get:
+      summary: Comportamiento histórico de pago por cliente (calculado a partir de las fotos y de los documentos pagados)
+      parameters:
+        - { name: as_of, in: query, required: true, schema: { type: string, format: date } }
+        - { name: window_days, in: query, schema: { type: integer, default: 90 } }
+        - { name: customer_code, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data_as_of: { type: string, format: date-time }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        customer_code: { type: string }
+                        docs_paid_current_window: { type: integer }
+                        avg_days_late_current_window: { type: [number, "null"] }
+                        docs_paid_previous_window: { type: integer }
+                        avg_days_late_previous_window: { type: [number, "null"] }
+                        overdue_amount_30d_ago: { type: number }
+                        overdue_amount_now: { type: number }
+  /v1/collections/documents/status:
+    get:
+      summary: Estado actual de documentos específicos (para verificación)
+      parameters:
+        - { name: doc_entries, in: query, required: true, schema: { type: string, description: "Lista separada por comas, máx. 500" } }
+        - { name: as_of, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data_as_of: { type: string, format: date-time }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        doc_entry: { type: integer }
+                        found: { type: boolean }
+                        open_amount: { type: number }
+                        closed_reason: { type: [string, "null"], enum: [PAID, CREDIT_NOTE, CANCELLED, UNKNOWN, null], description: "UNKNOWN mientras no se extraigan ORCT/ORIN" }
+components:
+  securitySchemes:
+    serviceToken: { type: http, scheme: bearer }

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tabi.thinksapp.cl/contracts/action.v1.schema.json",
+  "title": "TABI Action v1",
+  "description": "Acción derivada de un hallazgo, tal como la recibe un gestor de acciones (ThinksFlow u otro).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action_id", "action_key", "tenant_id", "finding_id", "action_template", "kind", "title", "description", "priority", "status", "autonomy_level", "requires_approval", "owner", "due_date", "impact", "links", "version", "updated_at"],
+  "properties": {
+    "action_id": { "type": "string", "format": "uuid" },
+    "action_key": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "tenant_id": { "type": "string" },
+    "finding_id": { "type": "string", "format": "uuid" },
+    "action_template": { "type": "string", "enum": ["LLAMADA_SEGUIMIENTO", "CORREO_RECORDATORIO_INTERNO", "REVISAR_CONDICIONES_CREDITO", "ESCALAR_A_GERENCIA", "PROPONER_CONVENIO", "REVISAR_CALIDAD_DATOS"] },
+    "kind": { "type": "string", "enum": ["TASK", "ISSUE", "RISK", "ACTION_PLAN"] },
+    "external_effect": { "type": "boolean", "default": false, "description": "true si implica contacto con terceros. Siempre exige aprobación humana." },
+    "title": { "type": "string", "maxLength": 150 },
+    "description": { "type": "string", "maxLength": 4000 },
+    "priority": { "type": "string", "enum": ["ALTA", "MEDIA", "BAJA"] },
+    "status": { "type": "string", "enum": ["PROPOSED", "APPROVED", "REJECTED", "DISPATCHED", "PENDING", "IN_PROGRESS", "OVERDUE", "EXECUTED", "CANCELLED"] },
+    "autonomy_level": { "type": "integer", "minimum": 1, "maximum": 4 },
+    "requires_approval": { "type": "boolean" },
+    "owner": {
+      "type": "object", "additionalProperties": false, "required": ["name", "email"],
+      "properties": { "name": { "type": "string" }, "email": { "type": "string", "format": "email" } }
+    },
+    "due_date": { "type": "string", "format": "date" },
+    "impact": {
+      "type": "object", "additionalProperties": false, "required": ["estimated", "currency"],
+      "properties": { "potential": { "type": "number" }, "estimated": { "type": "number" }, "currency": { "type": "string" } }
+    },
+    "links": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "finding_explain_url": { "type": "string", "format": "uri" },
+        "evidence_summary": { "type": "array", "items": { "type": "string" }, "maxItems": 20 }
+      }
+    },
+    "external_ref": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "properties": { "system": { "type": "string", "examples": ["thinksflow"] }, "task_id": { "type": "string" }, "project_id": { "type": "string" } }
+    },
+    "version": { "type": "integer", "minimum": 1, "description": "Se incrementa en cada cambio; el gestor descarta versiones antiguas." },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}
