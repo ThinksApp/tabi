@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2a (núcleo local) completa; siguiente: VM Vultr (requiere autorización y gasto) y Fase 2b
+**Última actualización:** 2026-12-08 · **Fase actual:** 2a completa y desplegada en Vultr (sin exposición pública); siguiente: DNS + Fase 2b
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
@@ -63,7 +63,11 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 - Pruebas: `scripts/pruebas_wsl.sh` (WSL Ubuntu, PostgreSQL 14 de prueba en `~/tabi-pgtest:55432`, venv `~/tabi-venv`, credenciales en `.env.test`, que no se versiona). Windows no alcanza la red de WSL, por eso las pruebas corren dentro de WSL.
 - Docker Compose y Caddy escritos, pero **no probados** (no hay Docker usable en este equipo). Se prueban en la VM.
 
-## Próximo paso (requiere autorización de Francisco)
-1. ~~Crear el repo privado en GitHub~~ (hecho el 2026-12-08).
-2. Contratar la VM Vultr Santiago (gasto) y endurecerla; luego `docker compose up` y pruebas allí con PostgreSQL 16.
-3. Fase 2b: SM360 multiempresa, fotos diarias de cartera, Metrics API y generador de datos sintéticos.
+## Servidor de producción (2026-12-08)
+VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/mes con respaldos diarios). Endurecida y con Docker; db, api y worker activos; Caddy detenido. 35/35 pruebas en verde con PostgreSQL 16. Detalle y operación: `docs/04-servidor-produccion.md`.
+
+## Próximo paso
+1. DNS `tabi.thinksapp.cl` → 64.176.30.94 y activar Caddy (HTTPS).
+2. Respaldo seguro de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
+3. Desactivar la API key de Vultr cuando no se use.
+4. Fase 2b: SM360 multiempresa, fotos diarias de cartera, Metrics API y generador de datos sintéticos.

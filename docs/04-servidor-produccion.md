@@ -1,0 +1,59 @@
+# TABI — Servidor de producción (Vultr Santiago)
+
+**Creado:** 2026-12-08 · **Estado:** núcleo funcionando sin exposición pública (Caddy detenido hasta configurar el DNS)
+
+## Ficha
+
+| Dato | Valor |
+|---|---|
+| Proveedor / región | Vultr, Santiago (`scl`) |
+| Instancia | `tabi-prod-01` · id `9fcf397b-4bf6-43d5-bb10-847988b9e563` |
+| Plan | `vhf-2c-2gb`: 2 vCPU, 2 GB RAM, 80 GB NVMe. USD 18/mes más respaldos ≈ USD 22/mes |
+| Nota | El plan aprobado inicialmente (`vc2-2c-4gb`) no tenía disponibilidad en Santiago el 2026-12-08 |
+| IPv4 / IPv6 | `64.176.30.94` / `2001:19f0:c800:21a1:5400:07ff:fe25:9b86` |
+| Sistema | Ubuntu 24.04.5 LTS, zona horaria UTC, swap de 7,7 GB (`/swapfile`, swappiness 10) |
+| Respaldos Vultr | Automáticos, **diarios a las 07:00 UTC** |
+| Docker | Engine 29.10, Compose v5.8, desde el repositorio oficial de Docker; logs rotados (10 MB × 5) |
+
+## Acceso
+- Solo por SSH con llave, usuario `tabi`: `ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94`
+- La llave privada está solo en el equipo de Francisco (`C:\Users\dell\.ssh\tabi_vultr_ed25519`, sin frase de paso). La pública está registrada en Vultr como `tabi-vultr-santiago`.
+- `root` no puede entrar por SSH, y las contraseñas están desactivadas (`/etc/ssh/sshd_config.d/00-tabi-hardening.conf`, `AllowUsers tabi`).
+- `tabi` tiene sudo sin contraseña y pertenece al grupo `docker`. Ambos equivalen a acceso root: proteger la llave.
+
+## Red
+- UFW: entrada denegada por defecto; 22/tcp con límite de intentos, 80/tcp y 443/tcp (para Caddy).
+- fail2ban activo para SSH (5 intentos, bloqueo de 1 h).
+- PostgreSQL, la API y el worker **no publican puertos** en el host: solo existen en la red interna de Docker.
+- Actualizaciones de seguridad automáticas (`unattended-upgrades`).
+
+## Aplicación
+- Código en `/opt/tabi`, copiado con `git archive` desde el repo local. La VM **no tiene credenciales de GitHub**.
+- `/opt/tabi/.env` tiene permisos 600. Las contraseñas se generaron **en el servidor** y no existen en ningún otro lugar. Si se pierde la VM, se pierden: hay que respaldar este archivo de forma segura (tarea pendiente).
+- Servicios activos: `db` (PostgreSQL 16), `api`, `worker`. `caddy` está detenido hasta que `tabi.thinksapp.cl` apunte a la IP.
+- Migración aplicada: `0001_base`.
+
+## Operación
+
+```bash
+cd /opt/tabi
+docker compose ps
+docker compose logs --tail 50 api worker
+docker compose exec -T api python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"
+```
+
+**Publicar una versión nueva** (desde el equipo de desarrollo):
+
+```bash
+git archive --format=tar HEAD | ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'tar -x -C /opt/tabi'
+ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'cd /opt/tabi && docker compose build -q api && docker compose run --rm migrate && docker compose up -d api worker'
+```
+
+**Pruebas en el servidor:** siempre contra un PostgreSQL **desechable** en una red separada (`tabi-test`), **nunca** contra `db`. `bootstrap_roles.sql` cambia las contraseñas de los roles del clúster donde se ejecuta. El 2026-12-08 pasaron 35 de 35 con PostgreSQL 16.16.
+
+**Interruptor de emergencia:** poner `TABI_KILL_SWITCH=on` en `.env` y ejecutar `docker compose up -d worker`.
+
+## Pendientes
+1. DNS: registro A `tabi.thinksapp.cl` → `64.176.30.94` (zona en Hostingnet), y luego `docker compose up -d caddy`.
+2. Respaldo cifrado de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
+3. Desactivar la API key de Vultr cuando no se use (se activó el 2026-12-08 para crear la VM).
