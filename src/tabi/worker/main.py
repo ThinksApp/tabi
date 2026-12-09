@@ -1,17 +1,19 @@
-"""Worker de agentes (Fase 2a: esqueleto).
+"""Worker de TABI: ejecuta los agentes programados de cada empresa configurada.
 
-Por ahora solo confirma que puede conectarse y respeta el interruptor global.
-La cola (SELECT ... FOR UPDATE SKIP LOCKED sobre tabi.agent_runs) llega en la Fase 2c.
+Respeta TABI_KILL_SWITCH (no ejecuta nada) y la suspensión por instancia (el motor
+registra la ejecución como 'skipped'). Una empresa con error no detiene a las demás.
 """
 
 import logging
 import signal
 import time
 
-from sqlalchemy import text
-
+from tabi.agents import cobranzas
+from tabi.agents.engine import run_collections
+from tabi.agents.metrics_client import MetricsClient, http_fetch
+from tabi.agents.schedule import is_due
 from tabi.config import get_settings
-from tabi.db import make_engine
+from tabi.db import make_engine, tenant_transaction
 
 log = logging.getLogger("tabi.worker")
 _running = True
@@ -22,6 +24,27 @@ def _stop(*_):
     _running = False
 
 
+def tick(engine, settings) -> None:
+    if settings.kill_switch_on:
+        log.warning("TABI_KILL_SWITCH activo: no se ejecutan agentes")
+        return
+    tokens = settings.sm360_token_map()
+    if not tokens:
+        log.info("latido: ninguna empresa configurada (TABI_SM360_TOKENS vacío)")
+        return
+    for tenant_id, token in sorted(tokens.items()):
+        try:
+            with tenant_transaction(engine, tenant_id) as conn:
+                due = is_due(conn, cobranzas.AGENT_CODE)
+            if due:
+                result = run_collections(engine, tenant_id, MetricsClient(http_fetch(settings.sm360_url, token)),
+                                         trigger="schedule", kill_switch=settings.kill_switch_on)
+                log.info("ejecución %s: %s", tenant_id, {k: result.get(k) for k in
+                         ("status", "findings_new", "findings_updated", "actions_proposed", "skip_reason", "error")})
+        except Exception:  # noqa: BLE001
+            log.exception("error al procesar la empresa %s", tenant_id)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format='{"ts":"%(asctime)s","level":"%(levelname)s","msg":"%(message)s"}')
     signal.signal(signal.SIGTERM, _stop)
@@ -30,12 +53,7 @@ def main() -> None:
     engine = make_engine(settings.database_url)
     log.info("worker iniciado")
     while _running:
-        if settings.kill_switch_on:
-            log.warning("TABI_KILL_SWITCH activo: no se ejecutan agentes")
-        else:
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            log.info("latido: sin trabajo pendiente (cola disponible en Fase 2c)")
+        tick(engine, settings)
         for _ in range(settings.worker_poll_seconds):
             if not _running:
                 break

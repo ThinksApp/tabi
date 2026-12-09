@@ -10,6 +10,7 @@ dependencies = [
   "psycopg[binary]>=3.2,<4",
   "alembic>=1.14,<2",
   "pydantic-settings>=2.6,<3",
+  "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
