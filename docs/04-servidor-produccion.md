@@ -31,7 +31,8 @@
 - Código en `/opt/tabi`, copiado con `git archive` desde el repo local. La VM **no tiene credenciales de GitHub**.
 - `/opt/tabi/.env` tiene permisos 600. Las contraseñas se generaron **en el servidor** y no existen en ningún otro lugar. Si se pierde la VM, se pierden: hay que respaldar este archivo de forma segura (tarea pendiente).
 - Servicios activos: `db` (PostgreSQL 16), `api`, `worker`, `sm360-core` (solo red interna). `caddy` está detenido hasta que `tabi.thinksapp.cl` apunte a la IP.
-- Migración aplicada: `0003_agente_cobranzas`.
+- Migración aplicada: `0004_api_tf`.
+- `TABI_SECRETS_KEY` (clave maestra Fernet de las llaves de integración) está solo en `.env`. Respaldarla junto con el resto.
 - **Siempre** construir con `--profile tools`: `migrate` y `sm360-admin` tienen su propia imagen y, si no, quedan con código viejo (ocurrió el 2026-12-08).
 
 ## Datos demo (Fase 2b)
@@ -63,5 +64,5 @@ ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'cd /opt/tabi && docker compo
 
 ## Pendientes
 1. DNS: registro A `tabi.thinksapp.cl` → `64.176.30.94` (zona en Hostingnet), y luego `docker compose up -d caddy`.
-2. Respaldo cifrado de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
+2. Respaldo cifrado de `/opt/tabi/.env` (incluye `TABI_SECRETS_KEY`) y `pg_dump` diario fuera de la VM.
 3. ~~Desactivar la API key de Vultr~~: desactivada el 2026-12-08 (Vultr la rechaza con 401) y archivo local borrado.

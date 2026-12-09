@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2c-1 completa y desplegada (motor del Agente de Cobranzas); siguiente: 2c-2 (API firmada para ThinksFlow)
+**Última actualización:** 2026-12-08 · **Fase actual:** 2c completa y desplegada (motor + API firmada); siguiente: 2d (adaptador ThinksFlow en instalación de prueba)
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
@@ -72,7 +72,8 @@ VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/
 3. ~~Desactivar la API key de Vultr~~ (hecho el 2026-12-08).
 4. ~~Fase 2b~~ (hecha el 2026-12-08, ver abajo).
 5. ~~Fase 2c-1~~ (hecha, ver abajo). ADR-010 aceptado.
-6. Fase 2c-2: API firmada HMAC para ThinksFlow (/v1/tf/actions, decision, ack, events), llaves de integración cifradas, Idempotency-Key, nonces.
+6. ~~Fase 2c-2~~ (hecha, ver abajo).
+6b. Fase 2d: adaptador TF (`tabiSincronizar.gs`, hoja `TABI_Acciones`, Bandeja) en una instalación TF de **prueba**; requiere DNS `tabi.thinksapp.cl` y Caddy activo; confirmar mapeo de estados de tarea.
 7. Fase 3: pasarela IA (OpenAI, seudonimizada, con fallback), motor de verificación, informe ejecutivo.
 8. Proponer a Francisco una regla COB-R4 "deuda sobre límite de crédito" (el caso plantado C-PL04 no tiene regla en el diseño; hoy solo aparece por COB-R1 si tiene deuda vencida).
 
@@ -89,3 +90,10 @@ VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/
 - Nivel 2: toda acción queda PROPOSED con aprobación humana; LLAMADA_SEGUIMIENTO y PROPONER_CONVENIO marcadas con efecto externo.
 - 84/84 pruebas. En la VM, `demo-cl` (simulando 2026-12-08 12:00 UTC): 17 hallazgos, 10 acciones propuestas; ejecuciones repetidas no duplican. 7 acciones de más (error del tope, ya corregido) quedaron CANCELLED con evento y auditoría.
 - Worker: `TABI_SM360_TOKENS` vacío, así que no programa nada todavía (la demo tiene datos congelados y solo generaría COB-D). Ejecución manual: `docker compose run --rm tabi-admin run --tenant demo-cl --simulate-now 2026-12-08T12:00:00+00:00`.
+
+## Fase 2c-2 (2026-12-08)
+- API firmada: `src/tabi/api/deps.py` (HMAC, nonces, idempotencia), `tf.py` (/v1/tf/actions, decision, ack, events), `admin.py` (suspender, reanudar, encolar, hallazgos, explain, runs), `actions_view.py` (contrato action.v1). Firma de referencia: `src/tabi/security.py`; guía y vector de prueba: `docs/05-api-thinksflow.md`.
+- Migración `0004_api_tf`: `actions.external_project_id`; tabi_api puede cambiar SOLO `findings.status` (aprobar → IN_PROGRESS; ejecutada → PENDING_VERIFICATION).
+- Precisiones: no se usa el estado DISPATCHED (el GET no cambia estado; ack pasa APPROVED → PENDING). El feed tiene un retardo de 60 s (`TABI_FEED_LAG_SECONDS`). El mapeo de estados de tarea TF es preliminar.
+- `TABI_SECRETS_KEY` (Fernet) generada en la VM, solo en `.env`: **si se pierde, hay que reemitir todas las llaves**. Incluirla en el respaldo seguro pendiente.
+- 97/97 pruebas. Prueba de humo en la VM (`scripts/smoke_api_tf.py`, llave temporal revocada): firma válida 200 (17 acciones de demo-cl), firma inválida 401.
