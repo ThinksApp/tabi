@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2c completa y desplegada (motor + API firmada); siguiente: 2d (adaptador ThinksFlow en instalación de prueba)
+**Última actualización:** 2026-12-08 · **Fase actual:** 2d en curso: DNS y HTTPS listos (`https://tabi.thinksapp.cl`); falta el adaptador ThinksFlow en una instalación de prueba
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 

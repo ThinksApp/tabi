@@ -1,6 +1,6 @@
 # TABI — Servidor de producción (Vultr Santiago)
 
-**Creado:** 2026-12-08 · **Estado:** núcleo funcionando sin exposición pública (Caddy detenido hasta configurar el DNS)
+**Creado:** 2026-12-08 · **Estado:** en línea en `https://tabi.thinksapp.cl` (desde 2026-12-09); solo se exponen `/health` y `/v1/tf/*`
 
 ## Ficha
 
@@ -30,7 +30,7 @@
 ## Aplicación
 - Código en `/opt/tabi`, copiado con `git archive` desde el repo local. La VM **no tiene credenciales de GitHub**.
 - `/opt/tabi/.env` tiene permisos 600. Las contraseñas se generaron **en el servidor** y no existen en ningún otro lugar. Si se pierde la VM, se pierden: hay que respaldar este archivo de forma segura (tarea pendiente).
-- Servicios activos: `db` (PostgreSQL 16), `api`, `worker`, `sm360-core` (solo red interna). `caddy` está detenido hasta que `tabi.thinksapp.cl` apunte a la IP.
+- Servicios activos: `db` (PostgreSQL 16), `api`, `worker`, `sm360-core` (solo red interna). `caddy` activo con certificado de Let's Encrypt (renovación automática).
 - Migración aplicada: `0004_api_tf`.
 - `TABI_SECRETS_KEY` (clave maestra Fernet de las llaves de integración) está solo en `.env`. Respaldarla junto con el resto.
 - **Siempre** construir con `--profile tools`: `migrate` y `sm360-admin` tienen su propia imagen y, si no, quedan con código viejo (ocurrió el 2026-12-08).
@@ -63,6 +63,6 @@ ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'cd /opt/tabi && docker compo
 **Interruptor de emergencia:** poner `TABI_KILL_SWITCH=on` en `.env` y ejecutar `docker compose up -d worker`.
 
 ## Pendientes
-1. DNS: registro A `tabi.thinksapp.cl` → `64.176.30.94` (zona en Hostingnet), y luego `docker compose up -d caddy`.
+1. ~~DNS~~: registro A `tabi.thinksapp.cl` → `64.176.30.94` (TTL 3600) creado el 2026-12-09 en el Zone Editor del cPanel de Hostingnet (`cpanel.thinksapp.cl`). Caddy activo. Verificado: `/health` 200; `/v1/tf/actions` sin firma 401; `/v1/admin/*`, `/docs` y `/` 404; HSTS activo; sin encabezado `Server`. HTTP/3 no está disponible (UFW no abre 443/udp), sin impacto.
 2. Respaldo cifrado de `/opt/tabi/.env` (incluye `TABI_SECRETS_KEY`) y `pg_dump` diario fuera de la VM.
 3. ~~Desactivar la API key de Vultr~~: desactivada el 2026-12-08 (Vultr la rechaza con 401) y archivo local borrado.
