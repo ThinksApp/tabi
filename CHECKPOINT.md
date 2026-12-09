@@ -1,6 +1,15 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2d en curso: DNS y HTTPS listos (`https://tabi.thinksapp.cl`); falta el adaptador ThinksFlow en una instalación de prueba
+**Última actualización:** 2026-12-08 · **Fase actual:** 2d en curso: DNS y HTTPS listos (`https://tabi.thinksapp.cl`); instalación TF de prueba creada; falta el adaptador TABI en ella
+
+### Instalación ThinksFlow de prueba (2026-12-09)
+- Cuenta Google exclusiva de pruebas: `thinksapp.tabi.pruebas@gmail.com` (creada por Francisco; contraseña solo él). Sin datos de clientes.
+- Planilla "ThinksFlow PRUEBA TABI" `1fvOy2WOva0wRfRUOFzVrrIJ1LpvDEdb7n1yTkaERATk`; proyecto Apps Script `1661dQ0KVYyROmhOV_mf8p4emY48yE49DDT_ULGA7rZiQAzRftLKB0f3j`.
+- Aplicación web (implementación @2): `https://script.google.com/macros/s/AKfycbxArqsvufrbV2qmNVoL1OPQqHRIbQaDfVQCvH56GlLGsmGPnio-hjDSE1m6WeVrQ8hoTA/exec` (TF_WEB_APP_URL guardada).
+- Creada con ENT-001: estructura exportada (solo encabezados, 18 hojas, revisada) desde la instalación `1tfuB8G0…` de Francisco con su autorización; `entornoInicializar()` en la planilla nueva.
+- Código local en `C:\Claude_Proyects_ThinksApp	f-prueba\src` (99 archivos del volcado 2026-12-04 + `tabiConfiguracion.gs`). Se sube con `clasp --user tabi push --force` (perfil `tabi`; el perfil por defecto de clasp es la cuenta de ALO GROUP y NO se usa).
+- Ejecutar funciones: las ejecuta Francisco desde el editor (clasp no puede ejecutar ni fijar propiedades sin proyecto GCP).
+
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
