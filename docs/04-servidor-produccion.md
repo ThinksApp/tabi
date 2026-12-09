@@ -31,14 +31,15 @@
 - Código en `/opt/tabi`, copiado con `git archive` desde el repo local. La VM **no tiene credenciales de GitHub**.
 - `/opt/tabi/.env` tiene permisos 600. Las contraseñas se generaron **en el servidor** y no existen en ningún otro lugar. Si se pierde la VM, se pierden: hay que respaldar este archivo de forma segura (tarea pendiente).
 - Servicios activos: `db` (PostgreSQL 16), `api`, `worker`, `sm360-core` (solo red interna). `caddy` está detenido hasta que `tabi.thinksapp.cl` apunte a la IP.
-- Migración aplicada: `0002_sm360_core`.
+- Migración aplicada: `0003_agente_cobranzas`.
 - **Siempre** construir con `--profile tools`: `migrate` y `sm360-admin` tienen su propia imagen y, si no, quedan con código viejo (ocurrió el 2026-12-08).
 
 ## Datos demo (Fase 2b)
 - Tenant `demo-cl` con datos **sintéticos** (semilla 42, corte 2026-12-08): 45 clientes, 340 documentos, 180 días de fotos diarias, más la foto del 2026-12-09.
 - Verificado por la Metrics API: frescura OK, cartera abierta CLP 162,5 MM (40,55 % vencida), C-PL01 pasó de 0 a 35 días de atraso promedio, token falso → 401.
 - Administración: `docker compose run --rm sm360-admin <create-tenant|create-ingest-key|create-service-token|seed-demo|snapshot> ...`. `seed-demo` solo acepta tenants `demo-*`.
-- No hay tokens de servicio activos (el de verificación quedó revocado). El de TABI se crea en la Fase 2c.
+- Token de servicio de TABI para `demo-cl`: creado en el servidor y guardado solo en `.env` como `TABI_SM360_MANUAL_TOKENS` (lo usa `tabi-admin`; el worker no lo programa).
+- Agente de Cobranzas: `docker compose run --rm tabi-admin <create-agent|run|findings> ...` (ver `src/tabi/cli.py`).
 
 ## Operación
 

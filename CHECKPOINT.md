@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2b completa y desplegada (SM360 Core con datos demo sintéticos); siguiente: Fase 2c (motor del Agente de Cobranzas)
+**Última actualización:** 2026-12-08 · **Fase actual:** 2c-1 completa y desplegada (motor del Agente de Cobranzas); siguiente: 2c-2 (API firmada para ThinksFlow)
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
@@ -71,11 +71,21 @@ VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/
 2. Respaldo seguro de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
 3. ~~Desactivar la API key de Vultr~~ (hecho el 2026-12-08).
 4. ~~Fase 2b~~ (hecha el 2026-12-08, ver abajo).
-5. Fase 2c: motor del Agente de Cobranzas (reglas COB-R*, hallazgos, acciones, verificación) consumiendo la Metrics API.
-6. Confirmar ADR-010 (SM360 Core como paquete separado dentro del repo TABI).
+5. ~~Fase 2c-1~~ (hecha, ver abajo). ADR-010 aceptado.
+6. Fase 2c-2: API firmada HMAC para ThinksFlow (/v1/tf/actions, decision, ack, events), llaves de integración cifradas, Idempotency-Key, nonces.
+7. Fase 3: pasarela IA (OpenAI, seudonimizada, con fallback), motor de verificación, informe ejecutivo.
+8. Proponer a Francisco una regla COB-R4 "deuda sobre límite de crédito" (el caso plantado C-PL04 no tiene regla en el diseño; hoy solo aparece por COB-R1 si tiene deuda vencida).
 
 ## Fase 2b (2026-12-08)
 - `src/sm360core/`: reglas de tramos (mismos cortes que SM360 actual), foto diaria idempotente, métricas del contrato en SQL, API interna (`sm360-core:8000`), credenciales con hash (llave de ingesta `ik_`, token de servicio `st_`, el token fija la empresa), generador sintético con casos plantados C-PL01..05 y CLI.
 - Migración `0002_sm360_core`. 65/65 pruebas en verde (WSL PG14). Desplegado en la VM con tenant `demo-cl`.
 - Supuesto: la fecha de pago se deduce de las fotos diarias; un día sin foto adelanta la fecha. Notas de crédito y pagos (ORCT/ORIN) siguen sin extraer: `closed_reason` puede ser UNKNOWN.
 - Pendiente menor: particiones mensuales de `ar_snapshots` (hoy todo cae en la partición por defecto; suficiente para el MVP).
+
+## Fase 2c-1 (2026-12-08)
+- `src/tabi/agents/`: `cobranzas.py` (reglas puras COB-D/R1/R2/R3 y plantillas de acción), `engine.py` (ejecución, idempotencia, recurrencia, evidencia, outbox, auditoría), `metrics_client.py` (HTTP al contrato, sin importar sm360core), `schedule.py` (diaria "M H * * *" en hora local).
+- Migración `0003_agente_cobranzas`: definición COLLECTIONS 1.0.0 con parámetros por defecto en `rules`.
+- Precisiones al diseño: COB-R2 exige atraso actual > 0 y alza ≥ 10 días; factor de deterioro = alza/30 acotado a [0,1]; tope de **10 acciones abiertas por responsable** (no por ejecución); COB-D detiene las reglas de negocio; TABI juzga la frescura con su propio umbral (36 h).
+- Nivel 2: toda acción queda PROPOSED con aprobación humana; LLAMADA_SEGUIMIENTO y PROPONER_CONVENIO marcadas con efecto externo.
+- 84/84 pruebas. En la VM, `demo-cl` (simulando 2026-12-08 12:00 UTC): 17 hallazgos, 10 acciones propuestas; ejecuciones repetidas no duplican. 7 acciones de más (error del tope, ya corregido) quedaron CANCELLED con evento y auditoría.
+- Worker: `TABI_SM360_TOKENS` vacío, así que no programa nada todavía (la demo tiene datos congelados y solo generaría COB-D). Ejecución manual: `docker compose run --rm tabi-admin run --tenant demo-cl --simulate-now 2026-12-08T12:00:00+00:00`.
