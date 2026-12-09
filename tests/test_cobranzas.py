@@ -254,3 +254,14 @@ def test_runtime_no_puede_cambiar_sus_reglas(engines, entorno):
     from sqlalchemy.exc import ProgrammingError
     with pytest.raises(ProgrammingError), tenant_transaction(engines["tabi_runtime"], T) as conn:
         conn.execute(text("UPDATE tabi.agent_instances SET rule_params = '{\"COB-R1\": {\"min_amount\": 0}}'"))
+
+
+def test_motor_toma_la_ejecucion_encolada(engines, entorno):
+    with engines["tabi_admin"].begin() as conn:
+        run_id = conn.execute(text("""
+            INSERT INTO tabi.agent_runs (tenant_id, agent_instance_id, agent_version, trigger, status)
+            SELECT tenant_id, agent_instance_id, agent_version, 'manual', 'queued'
+              FROM tabi.agent_instances WHERE tenant_id = :t RETURNING run_id
+        """), {"t": T}).scalar_one()
+    r = _run(engines, entorno)
+    assert r["status"] == "succeeded" and r["run_id"] == str(run_id)

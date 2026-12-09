@@ -1,22 +1,16 @@
-"""API de TABI (Fase 2a: solo salud). Los endpoints del contrato llegan en la Fase 2c."""
+"""API de TABI (contracts/tabi-api.v1.yaml): salud, /v1/tf/* (ThinksFlow) y /v1/admin/*."""
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from tabi import __version__
-from tabi.config import get_settings
-from tabi.db import make_engine
+from tabi.api import admin, tf
+from tabi.api.deps import engine
 
-app = FastAPI(title="TABI API", version=__version__, docs_url=None, redoc_url=None)
-_engine = None
-
-
-def engine():
-    global _engine
-    if _engine is None:
-        _engine = make_engine(get_settings().database_url)
-    return _engine
+app = FastAPI(title="TABI API", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(tf.router)
+app.include_router(admin.router)
 
 
 @app.get("/health")

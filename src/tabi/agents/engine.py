@@ -87,16 +87,25 @@ def run_collections(db: Engine, tenant_id: str, metrics: MetricsClient, *, trigg
             return {"status": "skipped", "skip_reason": "sin instancia del agente para esta empresa"}
         skip = ("interruptor global activado" if kill_switch
                 else f"instancia {inst['status']}" if inst["status"] != "active" else None)
+        claimed = conn.execute(text("""
+            UPDATE tabi.agent_runs SET status = :st, started_at = now(), attempts = attempts + 1,
+                   finished_at = CASE WHEN :st = 'skipped' THEN now() END, skip_reason = :sr
+             WHERE agent_instance_id = :i AND status = 'queued'
+            RETURNING run_id
+        """), {"i": inst["agent_instance_id"], "st": "skipped" if skip else "running", "sr": skip}).scalar()
         try:
-            with conn.begin_nested():
-                run_id = str(conn.execute(text("""
-                    INSERT INTO tabi.agent_runs (tenant_id, agent_instance_id, agent_version, trigger, status,
-                                                 started_at, finished_at, attempts, skip_reason)
-                    VALUES (current_setting('app.tenant_id'), :i, :v, :tr, :st, now(),
-                            CASE WHEN :st = 'skipped' THEN now() END, 1, :sr)
-                    RETURNING run_id
-                """), {"i": inst["agent_instance_id"], "v": inst["agent_version"], "tr": trigger,
-                       "st": "skipped" if skip else "running", "sr": skip}).scalar_one())
+            if claimed is not None:  # ejecución encolada por la API (/v1/admin/agents/{id}/runs)
+                run_id = str(claimed)
+            else:
+                with conn.begin_nested():
+                    run_id = str(conn.execute(text("""
+                        INSERT INTO tabi.agent_runs (tenant_id, agent_instance_id, agent_version, trigger, status,
+                                                     started_at, finished_at, attempts, skip_reason)
+                        VALUES (current_setting('app.tenant_id'), :i, :v, :tr, :st, now(),
+                                CASE WHEN :st = 'skipped' THEN now() END, 1, :sr)
+                        RETURNING run_id
+                    """), {"i": inst["agent_instance_id"], "v": inst["agent_version"], "tr": trigger,
+                           "st": "skipped" if skip else "running", "sr": skip}).scalar_one())
         except IntegrityError:
             return {"status": "skipped", "skip_reason": "ya hay una ejecución activa de este agente"}
         if skip:

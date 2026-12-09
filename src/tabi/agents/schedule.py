@@ -36,3 +36,10 @@ def is_due(conn: Connection, agent_code: str, now: datetime | None = None) -> bo
          WHERE agent_instance_id = :i AND trigger = 'schedule' AND queued_at >= :d LIMIT 1
     """), {"i": row["agent_instance_id"], "d": day_start}).first()
     return done is None
+
+
+def has_queued(conn: Connection, agent_code: str) -> bool:
+    return conn.execute(text("""
+        SELECT 1 FROM tabi.agent_runs r JOIN tabi.agent_instances i USING (agent_instance_id)
+         WHERE i.agent_code = :c AND r.status = 'queued' LIMIT 1
+    """), {"c": agent_code}).first() is not None

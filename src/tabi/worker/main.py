@@ -11,7 +11,7 @@ import time
 from tabi.agents import cobranzas
 from tabi.agents.engine import run_collections
 from tabi.agents.metrics_client import MetricsClient, http_fetch
-from tabi.agents.schedule import is_due
+from tabi.agents.schedule import has_queued, is_due
 from tabi.config import get_settings
 from tabi.db import make_engine, tenant_transaction
 
@@ -35,8 +35,9 @@ def tick(engine, settings) -> None:
     for tenant_id, token in sorted(tokens.items()):
         try:
             with tenant_transaction(engine, tenant_id) as conn:
-                due = is_due(conn, cobranzas.AGENT_CODE)
-            if due:
+                queued = has_queued(conn, cobranzas.AGENT_CODE)
+                due = not queued and is_due(conn, cobranzas.AGENT_CODE)
+            if queued or due:
                 result = run_collections(engine, tenant_id, MetricsClient(http_fetch(settings.sm360_url, token)),
                                          trigger="schedule", kill_switch=settings.kill_switch_on)
                 log.info("ejecución %s: %s", tenant_id, {k: result.get(k) for k in

@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     # Solo las empresas listadas aquí se ejecutan en forma programada.
     sm360_url: str = "http://sm360-core:8000"
     sm360_tokens: str = ""
+    # Clave maestra Fernet que cifra los secretos de integración en la base (solo api y tabi-admin).
+    secrets_key: str = ""
+    # URL pública para enlaces en las acciones (finding_explain_url).
+    public_base_url: str = "https://tabi.thinksapp.cl"
+    # El feed de acciones omite cambios de los últimos N segundos (transacciones aún sin confirmar).
+    feed_lag_seconds: int = 60
 
     def sm360_token_map(self) -> dict[str, str]:
         out = {}

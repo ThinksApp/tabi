@@ -3,6 +3,8 @@
   python -m tabi.cli create-agent --tenant demo-cl --owner cobranzas@demo.invalid
   python -m tabi.cli run --tenant demo-cl [--simulate-now 2026-12-08T12:00:00+00:00]
   python -m tabi.cli findings --tenant demo-cl
+  python -m tabi.cli create-integration-key --tenant demo-cl --client thinksflow --scopes tf.actions
+  python -m tabi.cli revoke-integration-key --key-id tk_xxxxxxxxxxxx
 
 --simulate-now solo se acepta en empresas demo-* (datos sintéticos congelados).
 Variables: TABI_ADMIN_DATABASE_URL (create-agent), TABI_DATABASE_URL (rol runtime),
@@ -31,7 +33,15 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("run"); s.add_argument("--tenant", required=True)
     s.add_argument("--simulate-now", type=datetime.fromisoformat)
     s = sub.add_parser("findings"); s.add_argument("--tenant", required=True)
+    s = sub.add_parser("create-integration-key"); s.add_argument("--tenant", required=True)
+    s.add_argument("--client", required=True, choices=["thinksflow", "connector", "admin"])
+    s.add_argument("--scopes", required=True, help="separados por coma: tf.actions, admin")
+    s = sub.add_parser("revoke-integration-key"); s.add_argument("--key-id", required=True)
     a = p.parse_args(argv)
+
+    if a.cmd in ("create-integration-key", "revoke-integration-key"):
+        _integration_key(a)
+        return
     tenant = validate_tenant_id(a.tenant)
 
     if a.cmd == "create-agent":
@@ -69,6 +79,43 @@ def main(argv: list[str] | None = None) -> None:
             """)).all()
         for r in rows:
             print(" | ".join(str(x) for x in r))
+
+
+def _integration_key(a) -> None:
+    """Llaves HMAC de la API. El secreto se muestra UNA vez y se guarda cifrado con TABI_SECRETS_KEY."""
+    from tabi.security import encrypt, new_integration_secret
+    url = os.environ.get("TABI_ADMIN_DATABASE_URL") or sys.exit("Falta TABI_ADMIN_DATABASE_URL")
+    with make_engine(url).begin() as conn:
+        if a.cmd == "revoke-integration-key":
+            row = conn.execute(text("UPDATE tabi.integration_keys SET status = 'revoked' WHERE key_id = :k "
+                                    "RETURNING tenant_id"), {"k": a.key_id}).first()
+            if row is None:
+                sys.exit("llave no encontrada")
+            tenant, after = row.tenant_id, {"key_id": a.key_id, "status": "revoked"}
+            action = "integration_key.revoked"
+        else:
+            tenant = validate_tenant_id(a.tenant)
+            scopes = sorted({x.strip() for x in a.scopes.split(",") if x.strip()})
+            if not scopes or not set(scopes) <= {"tf.actions", "admin"}:
+                sys.exit("scopes válidos: tf.actions, admin")
+            master = get_settings().secrets_key or sys.exit("Falta TABI_SECRETS_KEY")
+            key_id, secret = new_integration_secret()
+            conn.execute(text("""
+                INSERT INTO tabi.integration_keys (key_id, tenant_id, client_system, scopes, secret_enc)
+                VALUES (:k, :t, :c, :s, :e)
+            """), {"k": key_id, "t": tenant, "c": a.client, "s": scopes, "e": encrypt(master, secret)})
+            after = {"key_id": key_id, "client_system": a.client, "scopes": scopes}
+            action = "integration_key.created"
+        conn.execute(text("""
+            INSERT INTO tabi.audit_log (tenant_id, actor, action, object_type, object_id, after)
+            VALUES (:t, 'admin:cli', :ac, 'integration_key', :k, CAST(:af AS jsonb))
+        """), {"t": tenant, "ac": action, "k": after["key_id"], "af": json.dumps(after)})
+    if a.cmd == "create-integration-key":
+        print(f"key_id: {key_id}")
+        print("secreto (se muestra una sola vez; guárdelo en las Script Properties de TF):")
+        print(secret)
+    else:
+        print(f"llave {a.key_id} revocada")
 
 
 if __name__ == "__main__":

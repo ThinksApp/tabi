@@ -43,6 +43,8 @@ services:
     build: .
     environment:
       TABI_DATABASE_URL: postgresql+psycopg://tabi_api:${TABI_API_PASSWORD}@db:5432/tabi
+      TABI_SECRETS_KEY: ${TABI_SECRETS_KEY:?Falta TABI_SECRETS_KEY}
+      TABI_PUBLIC_BASE_URL: https://${TABI_DOMAIN}
     depends_on:
       db: { condition: service_healthy }
     restart: unless-stopped
@@ -70,6 +72,7 @@ services:
       TABI_KILL_SWITCH: ${TABI_KILL_SWITCH:-off}
       # Tokens para ejecuciones manuales (incluye empresas demo que no se programan)
       TABI_SM360_TOKENS: ${TABI_SM360_MANUAL_TOKENS:-}
+      TABI_SECRETS_KEY: ${TABI_SECRETS_KEY:?Falta TABI_SECRETS_KEY}
     depends_on:
       db: { condition: service_healthy }
     profiles: ["tools"]
