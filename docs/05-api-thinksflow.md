@@ -52,3 +52,15 @@ En Apps Script: `Utilities.computeHmacSha256Signature(mensaje, secreto)` y `Util
 - Pendiente → `PENDING`.
 - Cualquier otro estado → `IN_PROGRESS`.
 - Los estados terminales no retroceden.
+
+## 4. Adaptador ThinksFlow (`adapters/thinksflow/tabiSincronizar.gs`, Fase 2d)
+Archivo Apps Script que se agrega al proyecto de la instalación TF. No modifica archivos de ThinksFlow; reutiliza `crearTarea()` (validaciones, permisos por proyecto, WBS y `LockService` de TF).
+
+- **Menú "TABI"** en la planilla: Sincronizar ahora · Aprobar / Rechazar acción seleccionada · Configurar llave · Elegir proyecto destino · Activar sincronización cada 15 min · Ver estado.
+- **Hoja `TABI_Acciones`** (la crea el adaptador): una fila por acción, con versión, estado TABI, responsable, fecha compromiso, `ID_Tarea`, `ID_PoI`, último estado/avance informado y último error.
+- **Propiedades del script:** `TABI_BASE_URL`, `TABI_KEY_ID`, `TABI_SECRET` (se ingresa por el menú; nunca se muestra), `TABI_TF_ID_POI`, `TABI_CURSOR`.
+- **Una acción aprobada = una tarea:** `ScriptLock` + `ID_Tarea` guardado en `TABI_Acciones` antes del ack + marca `TABI:<action_id>` en `Observaciones` de la tarea (recupera el vínculo si una ejecución se corta entre crear y registrar). El ack usa una `Idempotency-Key` determinista.
+- **Eventos:** en cada sincronización compara `Estado`/`Avance_Porcentaje` de la tarea con lo último informado y envía `STATUS_CHANGED` o `PROGRESS_UPDATED` (clave de idempotencia determinista por estado+avance). Una tarea con `Activo = No` se informa como `Cancelada`.
+- **Estados reales de TF** (`TAREAS_ESTADOS` en `tareas.gs`): Pendiente, Asignada, En ejecución, En revisión, Completada, Bloqueada, Postergada, Cancelada. Con el mapeo del servidor: Pendiente → `PENDING`; Completada → `EXECUTED`; Cancelada → `CANCELLED`; las demás → `IN_PROGRESS`. TF **no** tiene estado "Vencida": `OVERDUE` deberá calcularlo TABI con `due_date` (pendiente).
+- **Limitación conocida:** la creación de tareas desde el activador de 15 min depende de que `Session.getActiveUser()` identifique al dueño; la vía garantizada es aprobar desde el menú (crea la tarea en el acto).
+- Firma verificada contra el vector de la sección 2 (`tabiProbarFirma()`).

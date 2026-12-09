@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2d en curso: DNS y HTTPS listos (`https://tabi.thinksapp.cl`); instalación TF de prueba creada; falta el adaptador TABI en ella
+**Última actualización:** 2026-12-08 · **Fase actual:** 2d en curso: DNS y HTTPS listos (`https://tabi.thinksapp.cl`); instalación TF de prueba creada; adaptador TABI escrito y subido (`adapters/thinksflow/tabiSincronizar.gs`); falta la prueba de ciclo completo (llave de integración, proyecto destino, aprobar → 1 tarea → ack → eventos)
 
 ### Instalación ThinksFlow de prueba (2026-12-09)
 - Cuenta Google exclusiva de pruebas: `thinksapp.tabi.pruebas@gmail.com` (creada por Francisco; contraseña solo él). Sin datos de clientes.
