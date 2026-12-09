@@ -171,6 +171,8 @@ def test_ejecuciones_repetidas_no_duplican(engines, entorno):
     despues = _findings(engines)
     assert len(despues) == len(antes)
     assert all(x["n_actions"] <= 1 for x in despues)            # una acción por hallazgo y ciclo
+    assert len(_actions(engines)) == 10                          # tope de acciones abiertas por responsable
+    assert len(despues) > 10                                     # (hay más hallazgos que acciones)
     with tenant_transaction(engines["tabi_runtime"], T) as conn:
         obs = conn.execute(text("SELECT count(*) FROM tabi.finding_observations")).scalar()
     assert obs == 4 * len(antes)

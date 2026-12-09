@@ -205,11 +205,16 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
         if proposal and not has_action:
             needing_action.append((c, severity, finding_id, proposal))
 
-    # Acciones: solo las N de mayor prioridad por ejecución, para no saturar al responsable
+    # Acciones: el responsable tiene como máximo N acciones abiertas (docs/02 §6.1), las de mayor prioridad.
+    open_for_owner = conn.execute(text("""
+        SELECT count(*) FROM tabi.actions
+         WHERE owner_email = :o AND status IN ('PROPOSED','APPROVED','DISPATCHED','PENDING','IN_PROGRESS','OVERDUE')
+    """), {"o": inst["human_owner_email"]}).scalar_one()
+    room = max(params["top_n_actions_per_run"] - open_for_owner, 0)
     needing_action.sort(key=lambda x: -x[0].priority_score)
     proposed = 0
     autonomy = min(inst["autonomy_level"], inst["max_autonomy"])
-    for c, severity, finding_id, proposal in needing_action[:params["top_n_actions_per_run"]]:
+    for c, severity, finding_id, proposal in needing_action[:room]:
         template = proposal["action_template"]
         auto = (autonomy >= 3 and not proposal["external_effect"]
                 and template in (inst["allowed_auto_actions"] or []))
