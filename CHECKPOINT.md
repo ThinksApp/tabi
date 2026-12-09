@@ -69,5 +69,5 @@ VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/
 ## Próximo paso
 1. DNS `tabi.thinksapp.cl` → 64.176.30.94 y activar Caddy (HTTPS).
 2. Respaldo seguro de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
-3. Desactivar la API key de Vultr cuando no se use.
+3. ~~Desactivar la API key de Vultr~~ (hecho el 2026-12-08).
 4. Fase 2b: SM360 multiempresa, fotos diarias de cartera, Metrics API y generador de datos sintéticos.

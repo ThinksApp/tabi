@@ -56,4 +56,4 @@ ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'cd /opt/tabi && docker compo
 ## Pendientes
 1. DNS: registro A `tabi.thinksapp.cl` → `64.176.30.94` (zona en Hostingnet), y luego `docker compose up -d caddy`.
 2. Respaldo cifrado de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
-3. Desactivar la API key de Vultr cuando no se use (se activó el 2026-12-08 para crear la VM).
+3. ~~Desactivar la API key de Vultr~~: desactivada el 2026-12-08 (Vultr la rechaza con 401) y archivo local borrado.
