@@ -56,3 +56,9 @@ Formato: contexto · decisión · consecuencias. Estados: **Aceptado** (aprobado
 - **Estado:** Aceptado (2026-12-08, Francisco)
 - **Decisión:** una sola base con `tenant_id` y RLS en todos los esquemas `sm360` y `tabi`. El tenant se fija por transacción (`SET LOCAL app.tenant_id`).
 - **Alternativa:** una base por cliente. Aísla más, pero cuesta más operarla. Se reserva para clientes que lo exijan por contrato.
+
+## ADR-010 — SM360 Core como paquete separado dentro del repo TABI (MVP)
+- **Estado:** Propuesto (2026-12-08). Se aplica provisionalmente en la Fase 2b; requiere la confirmación de Francisco.
+- **Contexto:** la Fase 2b necesita una capa de datos de SM360 multiempresa sobre PostgreSQL (esquema `sm360`, ya creado en la migración 0001). El repositorio SmartMetrics360 actual sirve la demo pública en cPanel con MySQL, y tocarlo arriesga producción. Además, sus despliegues los hace Francisco a mano.
+- **Decisión:** el código nuevo de SM360 vive en `src/sm360core/`, un paquete y un servicio **independientes** de `src/tabi/`: no importan nada uno del otro y solo se hablan por el contrato `contracts/sm360-metrics-api.v1.yaml`. Tiene sus propios roles de base (`sm360_ingest`, `sm360_reader`) y sus propias credenciales (llaves de ingesta y tokens de servicio en el esquema `sm360`).
+- **Consecuencias:** la demo de cPanel no se toca. Para vender SM360 por separado se mueve `src/sm360core/` y las migraciones del esquema `sm360` a su repositorio. El límite ya está trazado: es una operación de copiar, no de reescribir. Un riesgo: mientras convivan, alguien podría acoplar los paquetes. Una prueba automática verifica que no se importen entre sí.

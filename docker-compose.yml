@@ -57,6 +57,29 @@ services:
       db: { condition: service_healthy }
     restart: unless-stopped
 
+  # SM360 Core (ADR-010): solo red interna, nunca expuesto por Caddy en el MVP.
+  sm360-core:
+    build: .
+    command: ["uvicorn", "sm360core.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      SM360_INGEST_DATABASE_URL: postgresql+psycopg://sm360_ingest:${SM360_INGEST_PASSWORD}@db:5432/tabi
+      SM360_READER_DATABASE_URL: postgresql+psycopg://sm360_reader:${SM360_READER_PASSWORD}@db:5432/tabi
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Administración de SM360 (tenants, credenciales, datos demo, fotos). Uso:
+  #   docker compose run --rm sm360-admin <comando> ...   (ver src/sm360core/cli.py)
+  sm360-admin:
+    build: .
+    entrypoint: ["python", "-m", "sm360core.cli"]
+    environment:
+      SM360_ADMIN_DATABASE_URL: postgresql+psycopg://tabi_admin:${TABI_ADMIN_PASSWORD}@db:5432/tabi
+      SM360_INGEST_DATABASE_URL: postgresql+psycopg://sm360_ingest:${SM360_INGEST_PASSWORD}@db:5432/tabi
+    depends_on:
+      db: { condition: service_healthy }
+    profiles: ["tools"]
+
   caddy:
     image: caddy:2
     environment:

@@ -26,8 +26,9 @@ def test_toda_tabla_con_tenant_tiene_rls_forzado(engines, seed):
              WHERE n.nspname IN ('tabi', 'sm360') AND c.relkind IN ('r', 'p') AND NOT c.relispartition
         """)).all()
     sin_rls = [r.tabla for r in rows if not (r.relrowsecurity and r.relforcerowsecurity)]
-    # Única excepción documentada (ADR-009 / migración 0001): se consulta antes de conocer el tenant.
-    assert sin_rls == ["tabi.integration_keys"]
+    # Excepciones documentadas (migraciones 0001 y 0002): credenciales que se consultan antes
+    # de conocer el tenant. Ningún rol de aplicación las lee salvo el que las verifica.
+    assert sorted(sin_rls) == ["sm360.ingest_keys", "sm360.service_tokens", "tabi.integration_keys"]
     assert len(rows) >= 18
 
 
