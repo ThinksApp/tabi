@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2a completa y desplegada en Vultr (sin exposición pública); siguiente: DNS + Fase 2b
+**Última actualización:** 2026-12-08 · **Fase actual:** 2b completa y desplegada (SM360 Core con datos demo sintéticos); siguiente: Fase 2c (motor del Agente de Cobranzas)
 
 Este archivo permite que otra persona o IA retome el proyecto. Léelo primero.
 
@@ -70,4 +70,12 @@ VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/
 1. DNS `tabi.thinksapp.cl` → 64.176.30.94 y activar Caddy (HTTPS).
 2. Respaldo seguro de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
 3. ~~Desactivar la API key de Vultr~~ (hecho el 2026-12-08).
-4. Fase 2b: SM360 multiempresa, fotos diarias de cartera, Metrics API y generador de datos sintéticos.
+4. ~~Fase 2b~~ (hecha el 2026-12-08, ver abajo).
+5. Fase 2c: motor del Agente de Cobranzas (reglas COB-R*, hallazgos, acciones, verificación) consumiendo la Metrics API.
+6. Confirmar ADR-010 (SM360 Core como paquete separado dentro del repo TABI).
+
+## Fase 2b (2026-12-08)
+- `src/sm360core/`: reglas de tramos (mismos cortes que SM360 actual), foto diaria idempotente, métricas del contrato en SQL, API interna (`sm360-core:8000`), credenciales con hash (llave de ingesta `ik_`, token de servicio `st_`, el token fija la empresa), generador sintético con casos plantados C-PL01..05 y CLI.
+- Migración `0002_sm360_core`. 65/65 pruebas en verde (WSL PG14). Desplegado en la VM con tenant `demo-cl`.
+- Supuesto: la fecha de pago se deduce de las fotos diarias; un día sin foto adelanta la fecha. Notas de crédito y pagos (ORCT/ORIN) siguen sin extraer: `closed_reason` puede ser UNKNOWN.
+- Pendiente menor: particiones mensuales de `ar_snapshots` (hoy todo cae en la partición por defecto; suficiente para el MVP).
