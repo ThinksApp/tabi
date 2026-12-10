@@ -1,4 +1,4 @@
-"""Worker de TABI: ejecuta los agentes programados de cada empresa configurada.
+"""Worker de TABI: ejecuta los agentes programados y la verificación de hallazgos de cada empresa.
 
 Respeta TABI_KILL_SWITCH (no ejecuta nada) y la suspensión por instancia (el motor
 registra la ejecución como 'skipped'). Una empresa con error no detiene a las demás.
@@ -13,6 +13,7 @@ from tabi.agents.engine import run_collections
 from tabi.agents.metrics_client import MetricsClient, http_fetch
 from tabi.agents.overdue import mark_overdue
 from tabi.agents.schedule import has_queued, is_due
+from tabi.agents.verifier import run_verifications
 from tabi.config import get_settings
 from tabi.db import make_engine, tenant_transaction
 
@@ -44,6 +45,14 @@ def tick(engine, settings) -> None:
                          ("status", "findings_new", "findings_updated", "actions_proposed", "skip_reason", "error")})
         except Exception:  # noqa: BLE001
             log.exception("error al procesar la empresa %s", tenant_id)
+        # Verificación de hallazgos (docs/06): solo consulta SM360 si hay verificaciones vencidas.
+        try:
+            v = run_verifications(engine, tenant_id, MetricsClient(http_fetch(settings.sm360_url, token)),
+                                  kill_switch=settings.kill_switch_on)
+            if v.get("scheduled") or v.get("verified") or v.get("postponed"):
+                log.info("verificación %s: %s", tenant_id, v)
+        except Exception:  # noqa: BLE001
+            log.exception("error al verificar hallazgos de la empresa %s", tenant_id)
     # Mantenimiento determinista de acciones (no depende de SM360): vencidas por fecha compromiso.
     for tenant_id in settings.tenant_list():
         try:

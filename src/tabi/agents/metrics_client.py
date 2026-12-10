@@ -52,3 +52,23 @@ class MetricsClient:
     def payment_behavior(self, as_of: date, window_days: int) -> dict:
         return self._fetch("/v1/collections/payment-behavior",
                            {"as_of": as_of.isoformat(), "window_days": window_days})
+
+    def totals(self, as_of: date) -> dict:
+        """Solo la primera página: trae los totales de cartera sin recorrer todos los ítems."""
+        return self._fetch("/v1/collections/open-items", {"as_of": as_of.isoformat(), "overdue_only": "false"})
+
+    def customer_behavior(self, as_of: date, window_days: int, customer_code: str) -> dict | None:
+        r = self._fetch("/v1/collections/payment-behavior", {"as_of": as_of.isoformat(), "window_days": window_days,
+                                                             "customer_code": customer_code})
+        return next((b for b in r.get("items", []) if b.get("customer_code") == customer_code), None)
+
+    def documents_status(self, as_of: date, doc_entries: list[int]) -> dict:
+        """Estado de documentos específicos (máximo 500 por consulta, según el contrato)."""
+        items, data_as_of = [], None
+        ids = sorted(set(doc_entries))
+        for i in range(0, len(ids), 500):
+            r = self._fetch("/v1/collections/documents/status",
+                            {"as_of": as_of.isoformat(), "doc_entries": ",".join(map(str, ids[i:i + 500]))})
+            items += r["items"]
+            data_as_of = r.get("data_as_of")
+        return {"data_as_of": data_as_of, "items": items}

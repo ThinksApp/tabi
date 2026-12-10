@@ -265,3 +265,27 @@ def test_motor_toma_la_ejecucion_encolada(engines, entorno):
         """), {"t": T}).scalar_one()
     r = _run(engines, entorno)
     assert r["status"] == "succeeded" and r["run_id"] == str(run_id)
+
+
+def test_verificacion_persistente_abre_un_segundo_ciclo_de_accion(engines, entorno):
+    """docs/06 §4: tras PERSISTENT el agente propone UNA acción nueva (ciclo 2), sin duplicar."""
+    from tabi.agents.engine import action_key
+    with engines["tabi_admin"].begin() as conn:
+        # Libera el cupo de acciones abiertas del responsable para aislar la regla del ciclo.
+        conn.execute(text("UPDATE tabi.actions SET status = 'EXECUTED' WHERE tenant_id = :t"), {"t": T})
+        f = conn.execute(text("""
+            SELECT f.finding_id, a.action_template FROM tabi.findings f JOIN tabi.actions a USING (finding_id)
+             WHERE f.tenant_id = :t AND f.rule_id = 'COB-R1' ORDER BY f.priority_score DESC LIMIT 1
+        """), {"t": T}).mappings().one()
+        conn.execute(text("UPDATE tabi.findings SET status = 'PERSISTENT' WHERE finding_id = :f"),
+                     {"f": f["finding_id"]})
+        conn.execute(text("""
+            INSERT INTO tabi.verifications (tenant_id, finding_id, rule_id, scheduled_for, executed_at, outcome)
+            VALUES (:t, :f, 'COB-R1', :d, :now, 'PERSISTENT')
+        """), {"t": T, "f": f["finding_id"], "d": AS_OF, "now": NOW})
+    for _ in range(2):
+        _run(engines, entorno)
+        acciones = [a for a in _actions(engines) if a["finding_id"] == f["finding_id"]]
+        assert len(acciones) == 2
+    keys = {a["action_key"] for a in acciones}
+    assert action_key(str(f["finding_id"]), f["action_template"], 2) in keys

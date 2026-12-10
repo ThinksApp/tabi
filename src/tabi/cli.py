@@ -21,6 +21,7 @@ from sqlalchemy import text
 
 from tabi.agents import cobranzas
 from tabi.agents.engine import run_collections
+from tabi.agents.verifier import run_verifications
 from tabi.agents.metrics_client import MetricsClient, http_fetch
 from tabi.config import get_settings
 from tabi.db import make_engine, tenant_transaction, validate_tenant_id
@@ -32,6 +33,8 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("create-agent"); s.add_argument("--tenant", required=True); s.add_argument("--owner", required=True)
     s = sub.add_parser("run"); s.add_argument("--tenant", required=True)
     s.add_argument("--simulate-now", type=datetime.fromisoformat)
+    s = sub.add_parser("verify", help="programa y ejecuta las verificaciones vencidas (docs/06)")
+    s.add_argument("--tenant", required=True); s.add_argument("--simulate-now", type=datetime.fromisoformat)
     s = sub.add_parser("findings"); s.add_argument("--tenant", required=True)
     s = sub.add_parser("create-integration-key"); s.add_argument("--tenant", required=True)
     s.add_argument("--client", required=True, choices=["thinksflow", "connector", "admin"])
@@ -68,6 +71,13 @@ def main(argv: list[str] | None = None) -> None:
         token = settings.sm360_token_map().get(tenant) or sys.exit(f"Sin token de SM360 para {tenant}")
         result = run_collections(engine, tenant, MetricsClient(http_fetch(settings.sm360_url, token)),
                                  trigger="manual", kill_switch=settings.kill_switch_on, now=a.simulate_now)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif a.cmd == "verify":
+        if a.simulate_now and not tenant.startswith("demo-"):
+            sys.exit("--simulate-now solo se permite en empresas demo-*")
+        token = settings.sm360_token_map().get(tenant) or sys.exit(f"Sin token de SM360 para {tenant}")
+        result = run_verifications(engine, tenant, MetricsClient(http_fetch(settings.sm360_url, token)),
+                                   kill_switch=settings.kill_switch_on, now=a.simulate_now)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif a.cmd == "findings":
         with tenant_transaction(engine, tenant) as conn:

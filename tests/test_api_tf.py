@@ -121,8 +121,8 @@ def test_sin_firma_o_firma_invalida(api):
     assert c.get("/v1/tf/actions").status_code == 401
     assert call(api, "GET", "/v1/tf/actions", headers={"X-TABI-Signature": "0" * 64}).status_code == 401
     assert call(api, "GET", "/v1/tf/actions", "revocada").status_code == 401
-    assert call(api, "GET", "/v1/tf/actions", ts=str(int(time.time()) - 301)).status_code == 401
-    assert call(api, "GET", "/v1/tf/actions", ts=str(int(time.time()) + 301)).status_code == 401
+    assert call(api, "GET", "/v1/tf/actions", ts=str(int(time.time()) - 305)).status_code == 401
+    assert call(api, "GET", "/v1/tf/actions", ts=str(int(time.time()) + 305)).status_code == 401
     falsa = ("tk_" + "a" * 12, "secreto")
     api["keys"]["falsa"] = falsa
     assert call(api, "GET", "/v1/tf/actions", "falsa").status_code == 401

@@ -208,11 +208,16 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
                    "ref": ev["reference"], "d": data_as_of, "v": canonical(ev["values"]),
                    "h": sha256_hex(canonical(ev["values"]))})
 
-        has_action = conn.execute(text("SELECT 1 FROM tabi.actions WHERE finding_id = :f LIMIT 1"),
-                                  {"f": finding_id}).first()
+        # Ciclo de acción (docs/06 §4): 1 + verificaciones que dejaron el problema abierto
+        # (PARTIALLY_RESOLVED o PERSISTENT). Cada ciclo admite a lo sumo una acción.
+        n_actions, cycle = conn.execute(text("""
+            SELECT (SELECT count(*) FROM tabi.actions WHERE finding_id = :f),
+                   1 + (SELECT count(*) FROM tabi.verifications WHERE finding_id = :f
+                         AND outcome IN ('PARTIALLY_RESOLVED', 'PERSISTENT'))
+        """), {"f": finding_id}).one()
         proposal = cobranzas.action_for(c)
-        if proposal and not has_action:
-            needing_action.append((c, severity, finding_id, proposal))
+        if proposal and n_actions < cycle:
+            needing_action.append((c, severity, finding_id, proposal, cycle))
 
     # Acciones: el responsable tiene como máximo N acciones abiertas (docs/02 §6.1), las de mayor prioridad.
     open_for_owner = conn.execute(text("""
@@ -223,7 +228,7 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
     needing_action.sort(key=lambda x: -x[0].priority_score)
     proposed = 0
     autonomy = min(inst["autonomy_level"], inst["max_autonomy"])
-    for c, severity, finding_id, proposal in needing_action[:room]:
+    for c, severity, finding_id, proposal, cycle in needing_action[:room]:
         template = proposal["action_template"]
         auto = (autonomy >= 3 and not proposal["external_effect"]
                 and template in (inst["allowed_auto_actions"] or []))
@@ -240,7 +245,7 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
                     CAST(:pl AS jsonb))
             ON CONFLICT (tenant_id, action_key) DO NOTHING
             RETURNING action_id
-        """), {"k": action_key(finding_id, template), "f": finding_id, "t": template, "kind": proposal["kind"],
+        """), {"k": action_key(finding_id, template, cycle), "f": finding_id, "t": template, "kind": proposal["kind"],
                "ext": proposal["external_effect"], "st": "APPROVED" if auto else "PROPOSED", "al": autonomy,
                "ra": not auto, "o": inst["human_owner_email"], "due": due, "pl": canonical(payload)}).scalar()
         if action_id is None:
