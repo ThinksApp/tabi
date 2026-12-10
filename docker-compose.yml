@@ -57,6 +57,7 @@ services:
       TABI_KILL_SWITCH: ${TABI_KILL_SWITCH:-off}
       # Empresas con ejecución programada: "tenant=token,...". Vacío = el worker no ejecuta agentes.
       TABI_SM360_TOKENS: ${TABI_SM360_TOKENS:-}
+      TABI_TENANTS: ${TABI_TENANTS:-}
     depends_on:
       db: { condition: service_healthy }
     restart: unless-stopped

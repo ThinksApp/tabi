@@ -313,3 +313,31 @@ def test_accion_vencida_se_marca_y_no_retrocede(api, engines):
         auditoria = conn.execute(text("SELECT count(*) FROM tabi.audit_log WHERE object_id = :a "
                                       "AND action = 'action.overdue' AND actor = 'system:overdue'"), {"a": a}).scalar()
     assert tipos.count("action.overdue") == 1 and auditoria == 1
+
+
+def test_worker_marca_vencidas_de_empresas_listadas_sin_agente_programado(engines):
+    from types import SimpleNamespace
+
+    from tabi.worker.main import tick
+    a = None
+    with engines["tabi_admin"].begin() as conn:
+        a = conn.execute(text("""UPDATE tabi.actions SET status = 'PENDING', due_date = current_date - 1
+                                  WHERE action_id = (SELECT action_id FROM tabi.actions WHERE tenant_id = :t
+                                                      AND status = 'PROPOSED' ORDER BY action_id LIMIT 1)
+                              RETURNING action_id"""), {"t": OTRA}).scalar_one()
+    sin_lista = SimpleNamespace(kill_switch_on=False, sm360_token_map=lambda: {}, tenant_list=lambda: [])
+    tick(engines["tabi_runtime"], sin_lista)
+    with engines["tabi_admin"].connect() as conn:
+        assert conn.execute(text("SELECT status FROM tabi.actions WHERE action_id = :a"), {"a": a}).scalar() == "PENDING"
+    tick(engines["tabi_runtime"], SimpleNamespace(kill_switch_on=True, sm360_token_map=lambda: {}, tenant_list=lambda: [OTRA]))
+    with engines["tabi_admin"].connect() as conn:                       # interruptor general: no hace nada
+        assert conn.execute(text("SELECT status FROM tabi.actions WHERE action_id = :a"), {"a": a}).scalar() == "PENDING"
+    tick(engines["tabi_runtime"], SimpleNamespace(kill_switch_on=False, sm360_token_map=lambda: {}, tenant_list=lambda: [OTRA]))
+    with engines["tabi_admin"].connect() as conn:
+        assert conn.execute(text("SELECT status FROM tabi.actions WHERE action_id = :a"), {"a": a}).scalar() == "OVERDUE"
+
+
+def test_tenant_list_une_configuracion_y_tokens(monkeypatch):
+    from tabi.config import Settings
+    s = Settings(database_url="postgresql://x", sm360_tokens="b=tok1, a=tok2", tenants="demo-cl, b ,")
+    assert s.tenant_list() == ["a", "b", "demo-cl"]

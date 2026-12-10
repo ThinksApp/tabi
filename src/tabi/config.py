@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Solo las empresas listadas aquí se ejecutan en forma programada.
     sm360_url: str = "http://sm360-core:8000"
     sm360_tokens: str = ""
+    # Empresas que el worker mantiene (p. ej. marcar acciones vencidas) aunque no tengan agente programado.
+    # Lista separada por comas. Se suma a las empresas de TABI_SM360_TOKENS.
+    tenants: str = ""
     # Clave maestra Fernet que cifra los secretos de integración en la base (solo api y tabi-admin).
     secrets_key: str = ""
     # URL pública para enlaces en las acciones (finding_explain_url).
@@ -30,6 +33,10 @@ class Settings(BaseSettings):
             if tenant.strip() and token.strip():
                 out[tenant.strip()] = token.strip()
         return out
+
+    def tenant_list(self) -> list[str]:
+        extra = {x.strip() for x in self.tenants.split(",") if x.strip()}
+        return sorted(extra | set(self.sm360_token_map()))
 
     @property
     def kill_switch_on(self) -> bool:

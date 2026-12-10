@@ -31,8 +31,7 @@ def tick(engine, settings) -> None:
         return
     tokens = settings.sm360_token_map()
     if not tokens:
-        log.info("latido: ninguna empresa configurada (TABI_SM360_TOKENS vacío)")
-        return
+        log.info("latido: ninguna empresa con agente programado (TABI_SM360_TOKENS vacío)")
     for tenant_id, token in sorted(tokens.items()):
         try:
             with tenant_transaction(engine, tenant_id) as conn:
@@ -45,6 +44,8 @@ def tick(engine, settings) -> None:
                          ("status", "findings_new", "findings_updated", "actions_proposed", "skip_reason", "error")})
         except Exception:  # noqa: BLE001
             log.exception("error al procesar la empresa %s", tenant_id)
+    # Mantenimiento determinista de acciones (no depende de SM360): vencidas por fecha compromiso.
+    for tenant_id in settings.tenant_list():
         try:
             with tenant_transaction(engine, tenant_id) as conn:
                 vencidas = mark_overdue(conn)
