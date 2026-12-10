@@ -64,3 +64,13 @@ Archivo Apps Script que se agrega al proyecto de la instalación TF. No modifica
 - **Estados reales de TF** (`TAREAS_ESTADOS` en `tareas.gs`): Pendiente, Asignada, En ejecución, En revisión, Completada, Bloqueada, Postergada, Cancelada. Con el mapeo del servidor: Pendiente → `PENDING`; Completada → `EXECUTED`; Cancelada → `CANCELLED`; las demás → `IN_PROGRESS`. TF **no** tiene estado "Vencida": `OVERDUE` deberá calcularlo TABI con `due_date` (pendiente).
 - **Limitación conocida:** la creación de tareas desde el activador de 15 min depende de que `Session.getActiveUser()` identifique al dueño; la vía garantizada es aprobar desde el menú (crea la tarea en el acto).
 - Firma verificada contra el vector de la sección 2 (`tabiProbarFirma()`).
+
+### Prueba de ciclo completo (2026-12-09, instalación TF de prueba, empresa `demo-cl`)
+Llave `tk_8mny5ikdd5i0` (scope `tf.actions`; la anterior `tk_x9fskrls92uf` quedó revocada sin uso). Proyecto TF `POI-0001`.
+1. Sincronizar: 17 acciones recibidas (10 PROPOSED, 7 CANCELLED), 0 tareas.
+2. Aprobar 1 acción (ESCALAR_A_GERENCIA, ALTA) desde el menú → `TAR-000001` creada y ack → acción `PENDING` v3, hallazgo `IN_PROGRESS`.
+3. Sincronizar de nuevo: **0 tareas creadas** (sin duplicado); evento "Pendiente".
+4. Tarea En ejecución 50 % → `STATUS_CHANGED` → acción `IN_PROGRESS` v4.
+5. Tarea Completada 100 % → acción `EXECUTED` v5, hallazgo `PENDING_VERIFICATION`.
+Criterio de aceptación cumplido: una acción aprobada creó exactamente una tarea. Mapeo confirmado para Pendiente, En ejecución y Completada.
+Pendiente: probar el activador de 15 min, rechazo con motivo, y `OVERDUE` calculado por TABI.
