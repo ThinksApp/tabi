@@ -61,7 +61,7 @@ Archivo Apps Script que se agrega al proyecto de la instalación TF. No modifica
 - **Propiedades del script:** `TABI_BASE_URL`, `TABI_KEY_ID`, `TABI_SECRET` (se ingresa por el menú; nunca se muestra), `TABI_TF_ID_POI`, `TABI_CURSOR`.
 - **Una acción aprobada = una tarea:** `ScriptLock` + `ID_Tarea` guardado en `TABI_Acciones` antes del ack + marca `TABI:<action_id>` en `Observaciones` de la tarea (recupera el vínculo si una ejecución se corta entre crear y registrar). El ack usa una `Idempotency-Key` determinista.
 - **Eventos:** en cada sincronización compara `Estado`/`Avance_Porcentaje` de la tarea con lo último informado y envía `STATUS_CHANGED` o `PROGRESS_UPDATED` (clave de idempotencia determinista por estado+avance). Una tarea con `Activo = No` se informa como `Cancelada`.
-- **Estados reales de TF** (`TAREAS_ESTADOS` en `tareas.gs`): Pendiente, Asignada, En ejecución, En revisión, Completada, Bloqueada, Postergada, Cancelada. Con el mapeo del servidor: Pendiente → `PENDING`; Completada → `EXECUTED`; Cancelada → `CANCELLED`; las demás → `IN_PROGRESS`. TF **no** tiene estado "Vencida": `OVERDUE` deberá calcularlo TABI con `due_date` (pendiente).
+- **Estados reales de TF** (`TAREAS_ESTADOS` en `tareas.gs`): Pendiente, Asignada, En ejecución, En revisión, Completada, Bloqueada, Postergada, Cancelada. Con el mapeo del servidor: Pendiente → `PENDING`; Completada → `EXECUTED`; Cancelada → `CANCELLED`; las demás → `IN_PROGRESS`. TF **no** tiene estado "Vencida": `OVERDUE` lo calcula TABI con `due_date` (ver punto 8 de la prueba).
 - **Limitación conocida:** la creación de tareas desde el activador de 15 min depende de que `Session.getActiveUser()` identifique al dueño; la vía garantizada es aprobar desde el menú (crea la tarea en el acto).
 - Firma verificada contra el vector de la sección 2 (`tabiProbarFirma()`).
 
@@ -73,4 +73,7 @@ Llave `tk_8mny5ikdd5i0` (scope `tf.actions`; la anterior `tk_x9fskrls92uf` qued�
 4. Tarea En ejecución 50 % → `STATUS_CHANGED` → acción `IN_PROGRESS` v4.
 5. Tarea Completada 100 % → acción `EXECUTED` v5, hallazgo `PENDING_VERIFICATION`.
 Criterio de aceptación cumplido: una acción aprobada creó exactamente una tarea. Mapeo confirmado para Pendiente, En ejecución y Completada.
-Pendiente: probar el activador de 15 min, rechazo con motivo, y `OVERDUE` calculado por TABI.
+6. Rechazo desde el menú: sin motivo se bloquea; con motivo → acción `REJECTED` v2, `approvals` con motivo y usuario; el hallazgo sigue `OPEN`.
+7. Activador de 15 min: consultas firmadas automáticas a las 01:20:21 y 01:35:20 UTC (200 OK), sin intervención.
+8. `OVERDUE`: lo calcula TABI (`tabi/agents/overdue.py`). El worker marca vencidas las acciones `PENDING`/`IN_PROGRESS` con `due_date` anterior a hoy (zona horaria de la empresa) para las empresas de `TABI_TENANTS` y de `TABI_SM360_TOKENS`; deja evento `action.overdue`, evento de dominio y auditoría (`system:overdue`). Un evento TF no terminal mantiene `OVERDUE`; Completada/Cancelada cierran. En la VM: `TABI_TENANTS=demo-cl`. Cubierto por pruebas (101/101).
+**Fase 2d cerrada.**

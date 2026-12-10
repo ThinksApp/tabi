@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-08 · **Fase actual:** 2d en curso: DNS y HTTPS listos (`https://tabi.thinksapp.cl`); instalación TF de prueba creada; adaptador TABI escrito y subido (`adapters/thinksflow/tabiSincronizar.gs`); ciclo completo PROBADO OK (aprobar → 1 tarea → ack → avance → EXECUTED; ver docs/05 §4). Pendientes 2d: activador 15 min, rechazo, OVERDUE por due_date
+**Última actualización:** 2026-12-08 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Siguiente: respaldo cifrado de `.env`/`TABI_SECRETS_KEY` + pg_dump fuera de la VM; luego Fase 3 (gateway IA, verificación, informe ejecutivo) y propuesta COB-R4
 
 ### Instalación ThinksFlow de prueba (2026-12-09)
 - Cuenta Google exclusiva de pruebas: `thinksapp.tabi.pruebas@gmail.com` (creada por Francisco; contraseña solo él). Sin datos de clientes.
