@@ -11,6 +11,7 @@ import time
 from tabi.agents import cobranzas
 from tabi.agents.engine import run_collections
 from tabi.agents.metrics_client import MetricsClient, http_fetch
+from tabi.agents.overdue import mark_overdue
 from tabi.agents.schedule import has_queued, is_due
 from tabi.config import get_settings
 from tabi.db import make_engine, tenant_transaction
@@ -44,6 +45,13 @@ def tick(engine, settings) -> None:
                          ("status", "findings_new", "findings_updated", "actions_proposed", "skip_reason", "error")})
         except Exception:  # noqa: BLE001
             log.exception("error al procesar la empresa %s", tenant_id)
+        try:
+            with tenant_transaction(engine, tenant_id) as conn:
+                vencidas = mark_overdue(conn)
+            if vencidas:
+                log.info("acciones vencidas %s: %d", tenant_id, len(vencidas))
+        except Exception:  # noqa: BLE001
+            log.exception("error al marcar vencidas en la empresa %s", tenant_id)
 
 
 def main() -> None:

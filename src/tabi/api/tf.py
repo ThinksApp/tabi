@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Connection, text
 
+from tabi.agents.overdue import status_with_due_date, tenant_today
 from tabi.api.actions_view import SELECT_ACTIONS, load_action, to_contract
 from tabi.api.deps import Caller, engine, idempotent, signed
 from tabi.config import get_settings
@@ -25,8 +26,9 @@ router = APIRouter(prefix="/v1/tf")
 EMAIL = r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$"
 OPEN_ACTION = ("PENDING", "IN_PROGRESS", "OVERDUE")
 
-# Estados nativos de tarea vistos en el código de ThinksFlow (AG_CORE_001 y otros). Mapeo PRELIMINAR:
-# se confirma en la Fase 2d con una instalación real. Un estado desconocido deja la acción EN EJECUCIÓN.
+# Estados de tarea de ThinksFlow (TAREAS_ESTADOS: Pendiente, Asignada, En ejecución, En revisión, Completada,
+# Bloqueada, Postergada, Cancelada). Confirmado en la Fase 2d con la instalación de prueba. Un estado no listado
+# deja la acción EN EJECUCIÓN; el vencimiento lo decide TABI con due_date (tabi.agents.overdue).
 TF_STATUS = {"pendiente": "PENDING", "completada": "EXECUTED", "completado": "EXECUTED",
              "cancelada": "CANCELLED", "cancelado": "CANCELLED", "anulada": "CANCELLED", "anulado": "CANCELLED",
              "vencida": "OVERDUE", "atrasada": "OVERDUE"}
@@ -223,6 +225,8 @@ async def events(action_id: str, request: Request, caller: Caller = Depends(sign
         new_status = a["status"]
         if e.event_type == "STATUS_CHANGED" and e.task_status and a["status"] in OPEN_ACTION:
             new_status = TF_STATUS.get(_norm(e.task_status), "IN_PROGRESS")
+            # TF no tiene estado "Vencida": con la fecha compromiso pasada, un estado abierto sigue OVERDUE.
+            new_status = status_with_due_date(new_status, a["due_date"], tenant_today(conn))
             if new_status != a["status"]:
                 _bump(conn, action_id, "status = :s", {"s": new_status})
                 if new_status == "EXECUTED":

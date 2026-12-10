@@ -63,7 +63,7 @@ def api(engines, database, seed):
                 a = conn.execute(text("""
                     INSERT INTO tabi.actions (action_key, tenant_id, finding_id, action_template, kind, external_effect,
                            autonomy_level, requires_approval, owner_email, due_date, payload)
-                    VALUES (:k, :t, :f, :tpl, 'TASK', :ext, 2, true, 'jefa@demo.invalid', '2026-12-11',
+                    VALUES (:k, :t, :f, :tpl, 'TASK', :ext, 2, true, 'jefa@demo.invalid', '2099-12-31',
                             CAST(:p AS jsonb))
                     RETURNING action_id
                 """), {"k": sha(f"a{tenant}{n}"), "t": tenant, "f": f,
@@ -269,3 +269,47 @@ def test_admin_explica_un_hallazgo(api):
     assert body["actions"][0]["status"] == "EXECUTED" and body["actions"][0]["external_task_id"] == "TAR-000123"
     lista = call(api, "GET", "/v1/admin/findings?status=PENDING_VERIFICATION", "admin").json()["items"]
     assert [x["finding_id"] for x in lista] == [f]
+
+
+# ------------------------------------------------------------------ vencidas (Fase 2d)
+def test_regla_de_vencimiento_es_determinista():
+    from datetime import date
+
+    from tabi.agents.overdue import status_with_due_date
+    hoy = date(2026, 12, 10)
+    assert status_with_due_date("IN_PROGRESS", date(2026, 12, 9), hoy) == "OVERDUE"
+    assert status_with_due_date("PENDING", date(2026, 12, 9), hoy) == "OVERDUE"
+    assert status_with_due_date("IN_PROGRESS", date(2026, 12, 10), hoy) == "IN_PROGRESS"   # vence hoy: aún no
+    assert status_with_due_date("EXECUTED", date(2026, 1, 1), hoy) == "EXECUTED"
+    assert status_with_due_date("CANCELLED", date(2026, 1, 1), hoy) == "CANCELLED"
+
+
+def test_accion_vencida_se_marca_y_no_retrocede(api, engines):
+    from tabi.agents.overdue import mark_overdue
+    from tabi.db import tenant_transaction
+    a = api["ids"][T]["actions"][3]
+    r = call(api, "POST", f"/v1/tf/actions/{a}/decision",
+             body={"decision": "APPROVE", "decided_by": "jefa@demo.invalid", "expected_version": 1})
+    assert r.status_code == 200, r.text
+    assert call(api, "POST", f"/v1/tf/actions/{a}/ack", body={"task_id": "TAR-000777", "project_id": "POI-1"}).status_code == 200
+    with tenant_transaction(engines["tabi_runtime"], T) as conn:
+        assert a not in mark_overdue(conn)                                   # fecha compromiso futura
+    with engines["tabi_admin"].begin() as conn:
+        conn.execute(text("UPDATE tabi.actions SET due_date = current_date - 3 WHERE action_id = :a"), {"a": a})
+    with tenant_transaction(engines["tabi_runtime"], OTRA) as conn:
+        assert a not in mark_overdue(conn)                                   # otra empresa no la ve
+    with tenant_transaction(engines["tabi_runtime"], T) as conn:
+        assert mark_overdue(conn) == [a]
+    with tenant_transaction(engines["tabi_runtime"], T) as conn:
+        assert mark_overdue(conn) == []                                      # idempotente
+    ev = {"event_type": "STATUS_CHANGED", "occurred_at": "2026-12-10T10:00:00Z", "actor": "vendedor@demo.invalid"}
+    r = call(api, "POST", f"/v1/tf/actions/{a}/events", body={**ev, "task_status": "En ejecución"})
+    assert r.status_code == 202 and r.json()["action_status"] == "OVERDUE"  # TF no la "desvence"
+    r = call(api, "POST", f"/v1/tf/actions/{a}/events", body={**ev, "task_status": "Completada"})
+    assert r.json()["action_status"] == "EXECUTED"
+    with engines["tabi_admin"].connect() as conn:
+        tipos = conn.execute(text("SELECT event_type FROM tabi.action_events WHERE action_id = :a ORDER BY event_id"),
+                             {"a": a}).scalars().all()
+        auditoria = conn.execute(text("SELECT count(*) FROM tabi.audit_log WHERE object_id = :a "
+                                      "AND action = 'action.overdue' AND actor = 'system:overdue'"), {"a": a}).scalar()
+    assert tipos.count("action.overdue") == 1 and auditoria == 1
