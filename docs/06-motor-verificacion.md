@@ -1,6 +1,6 @@
 # Motor de verificación (Fase 3a) — diseño
 
-**Estado:** aprobado por Francisco (2026-12-10) e implementado (commit 4467f96, 125/125 pruebas). Pendiente: desplegar en el servidor (migración 0005).
+**Estado:** aprobado por Francisco (2026-12-10) e implementado (commit 4467f96, 125/125 pruebas). Desplegado el 2026-12-10 (migración 0005 aplicada, respaldo previo en B2). En la demo (`demo-cl`) el worker no verifica solo porque no tiene token de SM360 programado: el 23-12-2026 o después hay que ejecutar `verify` a mano, con un token de SM360 para `demo-cl` en `TABI_SM360_MANUAL_TOKENS`.
 
 **Decisiones de implementación:**
 - Una factura **anulada** sale de la línea base: no era deuda cobrable. No cuenta como cobro.
