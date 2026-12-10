@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-10 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Respaldo diario cifrado a Backblaze B2 activo y probado (2026-12-10, docs/04). Fase 3a (motor de verificación): diseño propuesto en docs/06 y ADR-011, pendiente de aprobación de Francisco. Siguiente: Fase 3 (gateway IA, verificación, informe ejecutivo) y propuesta COB-R4
+**Última actualización:** 2026-12-10 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Respaldo diario cifrado a Backblaze B2 activo y probado (2026-12-10, docs/04). Fase 3a (motor de verificación): aprobada e implementada (docs/06, ADR-011, 125/125 pruebas); falta desplegar la migración 0005 con autorización. Siguiente: Fase 3 (gateway IA, verificación, informe ejecutivo) y propuesta COB-R4
 
 ### Instalación ThinksFlow de prueba (2026-12-09)
 - Cuenta Google exclusiva de pruebas: `thinksapp.tabi.pruebas@gmail.com` (creada por Francisco; contraseña solo él). Sin datos de clientes.

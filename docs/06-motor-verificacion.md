@@ -1,6 +1,10 @@
 # Motor de verificación (Fase 3a) — diseño
 
-**Estado:** propuesta para aprobación de Francisco (2026-12-10). No hay código todavía.
+**Estado:** aprobado por Francisco (2026-12-10) e implementado (commit 4467f96, 125/125 pruebas). Pendiente: desplegar en el servidor (migración 0005).
+
+**Decisiones de implementación:**
+- Una factura **anulada** sale de la línea base: no era deuda cobrable. No cuenta como cobro.
+- En las empresas demo, que no se programan, la verificación se ejecuta a mano: `docker compose --profile tools run --rm tabi-admin verify --tenant demo-cl`.
 
 ## 1. Objetivo
 Cerrar el ciclo: cuando la acción de un hallazgo se completa en ThinksFlow, el hallazgo queda `PENDING_VERIFICATION`. El motor comprueba **con datos de SM360**, después de un período de observación, si el problema realmente cambió, y deja el resultado con evidencia.
