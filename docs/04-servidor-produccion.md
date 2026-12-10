@@ -67,7 +67,7 @@ ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'cd /opt/tabi && docker compo
 - **Cuándo:** cron del usuario `tabi`, diario a las 06:30 UTC (03:30 Chile): `/opt/tabi/deploy/respaldo/respaldo.sh`. Registro en `/opt/tabi/respaldo/respaldo.log`. En la VM queda solo la copia cifrada de la última ejecución.
 - **Dónde:** Backblaze B2, cuenta de Francisco (`francisco.calderon@thinksapp.cl`), región US East, bucket privado `thinksapp-tabi-respaldos` (cifrado SSE-B2, **Object Lock** con retención por defecto de 30 días en modo compliance, ciclo de vida: prefijo `tabi/` se oculta a los 31 días y se borra al día siguiente). Ruta: `tabi/AAAA/MM/tabi-<fecha>.tar.age`.
 - **Credenciales en la VM:** `/opt/tabi/respaldo/b2.env` (600): llave de aplicación `tabi-prod-01-respaldos`, keyID `00540d71df0b20b0000000001`, **solo escritura**, limitada al bucket y al prefijo `tabi/` (no puede leer ni borrar). `/opt/tabi/respaldo/age.pub`: llave pública `age109pjslmhea3zr9dyp54q5dywe2cuv7u5ydkc43ey0mwwj6p3fvssufqs2x`.
-- **Llave privada (descifrar):** NO está en la VM. La custodia Francisco: gestor de contraseñas + `C:\Users\dell\.tabi\respaldo-age-privada.txt` (solo su usuario). Sin ella los respaldos son ilegibles.
+- **Llave privada (descifrar):** NO está en la VM. La custodia Francisco: Gestor de contraseñas de Google (entrada `backblaze.com`, campo Nota; guardada el 2026-12-10) + `C:\Users\dell\.tabi\respaldo-age-privada.txt` (solo su usuario). Sin ella los respaldos son ilegibles.
 - **Prueba de restauración (2026-12-10):** descifrado del primer respaldo, 5/5 sumas OK, `pg_restore --list` con 24 tablas con datos, `TABI_SECRETS_KEY` presente.
 
 **Restaurar** (en una VM nueva con Docker y el repo en `/opt/tabi`):
