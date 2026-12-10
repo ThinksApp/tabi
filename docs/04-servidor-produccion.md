@@ -62,7 +62,22 @@ ssh -i ~/.ssh/tabi_vultr_ed25519 tabi@64.176.30.94 'cd /opt/tabi && docker compo
 
 **Interruptor de emergencia:** poner `TABI_KILL_SWITCH=on` en `.env` y ejecutar `docker compose up -d worker`.
 
+## Respaldo y restauración (desde 2026-12-10)
+- **Qué:** `pg_dump -Fc` de la base `tabi`, roles globales (sin contraseñas) y `/opt/tabi/.env` (incluye `TABI_SECRETS_KEY`), con `MANIFIESTO` y `SHA256SUMS`, empaquetados en `tar` y cifrados con **age**.
+- **Cuándo:** cron del usuario `tabi`, diario a las 06:30 UTC (03:30 Chile): `/opt/tabi/deploy/respaldo/respaldo.sh`. Registro en `/opt/tabi/respaldo/respaldo.log`. En la VM queda solo la copia cifrada de la última ejecución.
+- **Dónde:** Backblaze B2, cuenta de Francisco (`francisco.calderon@thinksapp.cl`), región US East, bucket privado `thinksapp-tabi-respaldos` (cifrado SSE-B2, **Object Lock** con retención por defecto de 30 días en modo compliance, ciclo de vida: prefijo `tabi/` se oculta a los 31 días y se borra al día siguiente). Ruta: `tabi/AAAA/MM/tabi-<fecha>.tar.age`.
+- **Credenciales en la VM:** `/opt/tabi/respaldo/b2.env` (600): llave de aplicación `tabi-prod-01-respaldos`, keyID `00540d71df0b20b0000000001`, **solo escritura**, limitada al bucket y al prefijo `tabi/` (no puede leer ni borrar). `/opt/tabi/respaldo/age.pub`: llave pública `age109pjslmhea3zr9dyp54q5dywe2cuv7u5ydkc43ey0mwwj6p3fvssufqs2x`.
+- **Llave privada (descifrar):** NO está en la VM. La custodia Francisco: gestor de contraseñas + `C:\Users\dell\.tabi\respaldo-age-privada.txt` (solo su usuario). Sin ella los respaldos son ilegibles.
+- **Prueba de restauración (2026-12-10):** descifrado del primer respaldo, 5/5 sumas OK, `pg_restore --list` con 24 tablas con datos, `TABI_SECRETS_KEY` presente.
+
+**Restaurar** (en una VM nueva con Docker y el repo en `/opt/tabi`):
+1. Descargar el archivo desde la consola de Backblaze (Browse Files) o con una llave de **lectura** creada para la ocasión (borrarla después).
+2. `age -d -i respaldo-age-privada.txt tabi-<fecha>.tar.age | tar -xf -` y `sha256sum -c SHA256SUMS`.
+3. `cp env /opt/tabi/.env && chmod 600 /opt/tabi/.env`; `docker compose up -d db` (crea roles con las contraseñas del `.env`).
+4. `docker compose exec -T db pg_restore -U postgres -d tabi --clean --if-exists --no-owner < tabi.dump`; luego `docker compose up -d`.
+5. Verificar `/health`, `tabi-admin findings` y el feed firmado (`scripts/smoke_api_tf.py`).
+
 ## Pendientes
 1. ~~DNS~~: registro A `tabi.thinksapp.cl` → `64.176.30.94` (TTL 3600) creado el 2026-12-09 en el Zone Editor del cPanel de Hostingnet (`cpanel.thinksapp.cl`). Caddy activo. Verificado: `/health` 200; `/v1/tf/actions` sin firma 401; `/v1/admin/*`, `/docs` y `/` 404; HSTS activo; sin encabezado `Server`. HTTP/3 no está disponible (UFW no abre 443/udp), sin impacto.
-2. Respaldo cifrado de `/opt/tabi/.env` (incluye `TABI_SECRETS_KEY`) y `pg_dump` diario fuera de la VM.
+2. ~~Respaldo cifrado fuera de la VM~~: hecho el 2026-12-10 (ver "Respaldo y restauración").
 3. ~~Desactivar la API key de Vultr~~: desactivada el 2026-12-08 (Vultr la rechaza con 401) y archivo local borrado.

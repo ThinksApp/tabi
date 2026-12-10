@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-09 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Siguiente: respaldo cifrado de `.env`/`TABI_SECRETS_KEY` + pg_dump fuera de la VM; luego Fase 3 (gateway IA, verificación, informe ejecutivo) y propuesta COB-R4
+**Última actualización:** 2026-12-10 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Respaldo diario cifrado a Backblaze B2 activo y probado (2026-12-10, docs/04). Siguiente: Fase 3 (gateway IA, verificación, informe ejecutivo) y propuesta COB-R4
 
 ### Instalación ThinksFlow de prueba (2026-12-09)
 - Cuenta Google exclusiva de pruebas: `thinksapp.tabi.pruebas@gmail.com` (creada por Francisco; contraseña solo él). Sin datos de clientes.
