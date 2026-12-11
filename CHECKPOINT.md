@@ -1,6 +1,6 @@
 # TABI — Checkpoint del proyecto
 
-**Última actualización:** 2026-12-10 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Respaldo diario cifrado a Backblaze B2 activo y probado (2026-12-10, docs/04). Fase 3a (motor de verificación): aprobada e implementada (docs/06, ADR-011, 125/125 pruebas); desplegada el 2026-12-10 (migración 0005). Verificar a mano demo-cl desde el 23-12-2026 (`tabi-admin verify --tenant demo-cl`). Fase 3b (informe ejecutivo): aprobada (opción A: ThinksFlow) e implementada (docs/07, 133/133 pruebas, adaptador TF v0.2.0); desplegada el 2026-12-11 (migración 0006, reports.read en tk_8mny5ikdd5i0, primer informe demo-cl generado). Probada desde TF de prueba el 2026-12-11 (hoja TABI_Informe OK, huella coincide): Fase 3b CERRADA. Fase 3c (pasarela IA): aprobada (gpt-6.1-terra, tope USD 10/mes) e implementada (docs/08, 151/151 pruebas con proveedor simulado); desplegada el 2026-12-11 con IA apagada (migración 0007); llave cargada solo en el worker y prueba real OK (informe demo v3 redactado por gpt-6.1-terra, USD 0,0016, cifras validadas). IA sigue apagada por defecto; encenderla requiere autorización. Siguiente: Fase 3 (gateway IA, informe ejecutivo) y propuesta COB-R4
+**Última actualización:** 2026-12-11 · **Fase actual:** 2d CERRADA (2026-12-09): TABI ↔ ThinksFlow de prueba funcionando de punta a punta (ver docs/05 §4). Respaldo diario cifrado a Backblaze B2 activo y probado (2026-12-10, docs/04). Fase 3a (motor de verificación): aprobada e implementada (docs/06, ADR-011, 125/125 pruebas); desplegada el 2026-12-10 (migración 0005). Verificar a mano demo-cl desde el 23-12-2026 (`tabi-admin verify --tenant demo-cl`). Fase 3b (informe ejecutivo): aprobada (opción A: ThinksFlow) e implementada (docs/07, 133/133 pruebas, adaptador TF v0.2.0); desplegada el 2026-12-11 (migración 0006, reports.read en tk_8mny5ikdd5i0, primer informe demo-cl generado). Probada desde TF de prueba el 2026-12-11 (hoja TABI_Informe OK, huella coincide): Fase 3b CERRADA. Fase 3c (pasarela IA): aprobada (gpt-6.1-terra, tope USD 10/mes) e implementada (docs/08, 151/151 pruebas con proveedor simulado); desplegada el 2026-12-11 con IA apagada (migración 0007); llave cargada solo en el worker y prueba real OK (informe demo v3 redactado por gpt-6.1-terra, USD 0,0016, cifras validadas). IA sigue apagada por defecto; encenderla requiere autorización. Siguiente: Fase 3 (gateway IA, informe ejecutivo) y propuesta COB-R4
 
 ### Instalación ThinksFlow de prueba (2026-12-09)
 - Cuenta Google exclusiva de pruebas: `thinksapp.tabi.pruebas@gmail.com` (creada por Francisco; contraseña solo él). Sin datos de clientes.
@@ -33,21 +33,25 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 | Modelo de datos | `tabi/db/modelo-datos.v1.sql` (borrador, no es migración) |
 
 ## Estado de entregables (sección 17 del brief)
+Actualizado el 2026-12-11.
+
 | # | Entregable | Estado |
 |---|---|---|
 | 1 | Diagnóstico técnico | ✓ `docs/01-diagnostico-tecnico.md` |
-| 2 | Arquitectura de solución | ✓ borrador `docs/02-arquitectura-solucion.md` |
-| 5 | Modelo de datos | ✓ borrador `db/modelo-datos.v1.sql` |
-| 6 | Contratos API | ✓ borrador `contracts/` |
-| 7 | Diagramas (componentes, secuencia, estados) | ✓ Mermaid dentro del doc 02 |
-| 11 | Seguridad | Parcial (sección 8 del doc 02) |
-| 16 | Costos | Preliminar (sección 10 del doc 02) |
-| 17 | Roadmap | Preliminar (sección 11 del doc 02) |
-| 19 | Registro de decisiones | ✓ `docs/03-registro-decisiones.md` |
+| 2 | Arquitectura de solución | ✓ `docs/02-arquitectura-solucion.md` |
+| 3 | Requerimientos | Parcial: dentro de docs 02 y 05–08; falta consolidarlos (Fase 4) |
+| 5 | Modelo de datos | ✓ migraciones 0001–0007 (`migrations/sql/`) |
+| 6 | Contratos API | ✓ `contracts/` (acciones v1, API TF con informe) |
+| 7 | Diagramas | ✓ Mermaid en el doc 02 |
+| 8, 9, 10 | Código, migraciones, infraestructura | ✓ API, worker, agente de cobranzas, verificación, informe, pasarela de IA; VM en producción con HTTPS y respaldo cifrado diario |
+| 11 | Seguridad | Parcial: diseño (doc 02 §8) y controles implementados; falta la verificación formal (P3 del doc 09) |
+| 12 | Pruebas | 151 automáticas en verde; plan formal en `docs/09-plan-pruebas.md` (propuesto) |
+| 13–15 | Scripts y manuales | Parcial: despliegue y respaldo documentados en doc 04; faltan los manuales de operación y uso (P8) |
+| 16 | Costos | Preliminar (doc 02 §10); medición real en P7 |
+| 17 | Roadmap | ✓ doc 02 §11; siguiente: Fase 4 |
+| 18 | Backlog | Pendiente (Fase 4) |
+| 19 | Registro de decisiones | ✓ `docs/03-registro-decisiones.md` (ADR-001 a ADR-011) |
 | 20 | Checkpoint | ✓ este archivo |
-| 8, 9, 10 | Código, migraciones, infraestructura | Parcial: esqueleto API/worker, migración 0001 con RLS, Docker Compose + Caddy (Fase 2a) |
-| 12 | Pruebas | Parcial: 35 pruebas de aislamiento, privilegios, idempotencia y auditoría, en verde (2026-12-08) |
-| 3, 4, 13–15, 18 | Requerimientos, código, scripts, infraestructura, pruebas, manuales, backlog | Pendientes (Fases 2–4) |
 
 ## Decisiones
 - **Aceptadas (2026-12-08):** ADR-001 a ADR-009, todos. Ver `docs/03-registro-decisiones.md`.
@@ -76,15 +80,11 @@ ThinksApp Agentic Business Intelligence: una capa de agentes que conecta SmartMe
 VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/mes con respaldos diarios). Endurecida y con Docker; db, api y worker activos; Caddy detenido. 35/35 pruebas en verde con PostgreSQL 16. Detalle y operación: `docs/04-servidor-produccion.md`.
 
 ## Próximo paso
-1. DNS `tabi.thinksapp.cl` → 64.176.30.94 y activar Caddy (HTTPS).
-2. Respaldo seguro de `/opt/tabi/.env` y `pg_dump` diario fuera de la VM.
-3. ~~Desactivar la API key de Vultr~~ (hecho el 2026-12-08).
-4. ~~Fase 2b~~ (hecha el 2026-12-08, ver abajo).
-5. ~~Fase 2c-1~~ (hecha, ver abajo). ADR-010 aceptado.
-6. ~~Fase 2c-2~~ (hecha, ver abajo).
-6b. Fase 2d: adaptador TF (`tabiSincronizar.gs`, hoja `TABI_Acciones`, Bandeja) en una instalación TF de **prueba**; requiere DNS `tabi.thinksapp.cl` y Caddy activo; confirmar mapeo de estados de tarea.
-7. Fase 3: pasarela IA (OpenAI, seudonimizada, con fallback), motor de verificación, informe ejecutivo.
-8. Proponer a Francisco una regla COB-R4 "deuda sobre límite de crédito" (el caso plantado C-PL04 no tiene regla en el diseño; hoy solo aparece por COB-R1 si tiene deuda vencida).
+1. ~~DNS y HTTPS~~, ~~respaldo cifrado~~, ~~Fases 2b–2d~~ y ~~Fase 3 (3a, 3b, 3c)~~: hechos (ver secciones abajo).
+2. **Fase 4:** plan de pruebas propuesto en `docs/09-plan-pruebas.md`, pendiente de aprobación de Francisco. Requiere autorizaciones aparte: VM temporal, 20 llamadas reales a OpenAI (≤ USD 0,50) y comprobaciones contra producción.
+3. Encender la IA (`TABI_AI_ENABLED=on`): solo con autorización; Francisco dijo "todavía no" el 2026-12-11.
+4. Desde el 2026-12-23: verificar a mano la tarea de Distribuidora Peumo (demo-cl); requiere un token de SM360 para la demo.
+5. Proponer a Francisco una regla COB-R4 "deuda sobre límite de crédito" (el caso plantado C-PL04 no tiene regla en el diseño; hoy solo aparece por COB-R1 si tiene deuda vencida).
 
 ## Fase 2b (2026-12-08)
 - `src/sm360core/`: reglas de tramos (mismos cortes que SM360 actual), foto diaria idempotente, métricas del contrato en SQL, API interna (`sm360-core:8000`), credenciales con hash (llave de ingesta `ik_`, token de servicio `st_`, el token fija la empresa), generador sintético con casos plantados C-PL01..05 y CLI.
