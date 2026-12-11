@@ -1,6 +1,6 @@
 # Pasarela de IA (Fase 3c) — diseño
 
-**Estado:** aprobado por Francisco el 2026-12-11 (`gpt-6.1-terra`, tope de USD 10 al mes por empresa). Implementado y con 151/151 pruebas pasando, todas con un proveedor simulado. Pendiente: desplegar con la IA **apagada** (migración 0007) y hacer la prueba real única con autorización.
+**Estado:** aprobado por Francisco el 2026-12-11 (`gpt-6.1-terra`, tope de USD 10 al mes por empresa). Implementado y con 151/151 pruebas pasando, todas con un proveedor simulado. Desplegado el 2026-12-11 con la IA **apagada** (migración 0007 aplicada, respaldo previo en B2). Pendiente: cargar `OPENAI_API_KEY` y hacer la prueba real única, con autorización.
 
 **Implementación:**
 - **Código:** `src/tabi/ai/` (`provider.py`, `guard.py`, `writer.py`) y la migración 0007 (índice de `llm_calls`).
