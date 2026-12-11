@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +26,11 @@ class Settings(BaseSettings):
     public_base_url: str = "https://tabi.thinksapp.cl"
     # El feed de acciones omite cambios de los últimos N segundos (transacciones aún sin confirmar).
     feed_lag_seconds: int = 60
+    # Pasarela de IA (docs/08): apagada por defecto. La llave de OpenAI solo la tiene el worker.
+    ai_enabled: str = "off"
+    ai_model: str = "gpt-6.1-terra"
+    openai_api_key: str = Field(default="", validation_alias=AliasChoices("OPENAI_API_KEY", "TABI_OPENAI_API_KEY"))
+    openai_base_url: str = "https://api.openai.com"
 
     def sm360_token_map(self) -> dict[str, str]:
         out = {}
@@ -37,6 +43,10 @@ class Settings(BaseSettings):
     def tenant_list(self) -> list[str]:
         extra = {x.strip() for x in self.tenants.split(",") if x.strip()}
         return sorted(extra | set(self.sm360_token_map()))
+
+    @property
+    def ai_on(self) -> bool:
+        return self.ai_enabled.strip().lower() in {"on", "1", "true", "si", "sí"} and bool(self.openai_api_key)
 
     @property
     def kill_switch_on(self) -> bool:

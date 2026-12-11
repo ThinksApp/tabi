@@ -251,6 +251,13 @@ def render_html(f: dict) -> str:
                       + [["Acción vencida > 7 días", x["entity"], f"{x['days_late']} días · {x['owner']}"]
                          for x in att["overdue_over_7_days"]]
                       + ([["Datos no confiables", "SM360", "revisar la sincronización"]] if att["data_unreliable"] else []))
+    nar = f.get("narrative") or {"sentences": headline(f), "generated_by": "template"}
+    narrative = nar["sentences"]
+    by_ai = nar["generated_by"] != "template"
+    narrative_note = ("<p class='muted'>Resumen redactado con IA sobre las cifras de este informe; "
+                      "cada número fue comprobado contra ellas.</p>" if by_ai else "")
+    footer_text = (f"resumen redactado con IA ({nar['generated_by']})" if by_ai
+                   else "resumen de plantilla, sin redacción automática")
     reliable_note = "" if pf.get("available") else " · <strong>datos de cartera no disponibles</strong>"
     return f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>Informe semanal TABI · {e(f['tenant']['name'])}</title>
@@ -267,7 +274,7 @@ th{{background:#f7f9fb}} .warn{{color:#8a4b00}} footer{{margin-top:32px;font-siz
 </style></head><body>
 <h1>Informe semanal de cobranza · {e(f['tenant']['name'])}</h1>
 <div class="sub">Semana del {e(f['period']['start'])} al {e(f['period']['end'])} · generado el {e(f['generated_on'])}{reliable_note}</div>
-<h2>Resumen</h2><ul class="lead">{''.join(f'<li>{e(s)}</li>' for s in headline(f))}</ul>
+<h2>Resumen</h2><ul class="lead">{''.join(f'<li>{e(s)}</li>' for s in narrative)}</ul>{narrative_note}
 <h2>Resultado comprobado</h2><div class="kpis">
 {kpi('Impacto verificado (semana)', money(v['period_impact'], c), 'solo cobros confirmados por SM360')}
 {kpi('Impacto verificado (acumulado)', money(v['cumulative_impact'], c))}
@@ -293,14 +300,41 @@ recuperación esperada (estimado): {money(fi['estimated_impact_open'], c)}. Ning
         for x in f['top_priorities']])}
 <h2>Requiere atención humana</h2>
 {table(['Tema', 'Cliente / entidad', 'Detalle'], attention_rows)}
-<footer>TABI · cifras deterministas calculadas con datos de SM360 y ThinksFlow; sin redacción automática.
+<footer>TABI · cifras deterministas calculadas con datos de SM360 y ThinksFlow; {e(footer_text)}.
 Esquema {e(f['schema'])}.</footer>
 </body></html>"""
 
 
+def summary_facts(f: dict) -> dict:
+    """Hechos del resumen para la IA: solo cifras agregadas y ya formateadas; sin clientes ni personas."""
+    c = f["tenant"]["currency"]
+    pf, v, fi, a = f["portfolio"], f["verified"], f["findings"], f["actions"]
+    out = {"semana": f"{f['period']['start']} al {f['period']['end']}",
+           "impacto_verificado_semana": money(v["period_impact"], c),
+           "impacto_verificado_acumulado": money(v["cumulative_impact"], c),
+           "verificaciones_por_resultado": {OUTCOME_ES.get(k, k): n for k, n in v["by_outcome"].items()},
+           "hallazgos_abiertos": fi["open_total"],
+           "hallazgos_abiertos_por_severidad": {SEV_ES[k]: n for k, n in fi["open_by_severity"].items()},
+           "hallazgos_nuevos_semana": fi["new_in_period"], "hallazgos_cerrados_semana": fi["closed_in_period"],
+           "saldo_en_juego_potencial_no_comprobado": money(fi["potential_impact_open"], c),
+           "acciones_esperando_decision": a["awaiting_decision"], "acciones_en_curso": a["in_course"],
+           "acciones_vencidas": a["overdue"], "acciones_ejecutadas_semana": a["executed_in_period"],
+           "acciones_rechazadas_semana": a["rejected_in_period"],
+           "casos_no_verificables_semana": len(f["attention"]["not_verifiable"]),
+           "datos_poco_confiables": f["attention"]["data_unreliable"]}
+    if pf.get("available"):
+        out.update({"saldo_vencido_cierre": money(pf["overdue_amount"], c),
+                    "saldo_vencido_inicio": money(pf["overdue_amount_start"], c),
+                    "variacion_saldo_vencido_pct": pf["overdue_change_pct"],
+                    "porcentaje_vencido_cartera": pf["overdue_pct"]})
+    else:
+        out["cartera"] = "sin cifras confiables esta semana"
+    return out
+
+
 # ------------------------------------------------------------------ orquestación
 def generate(db: Engine, tenant_id: str, metrics: MetricsClient | None, *, period_start: date | None = None,
-             now: datetime | None = None, kill_switch: bool = False, actor: str = ACTOR) -> dict:
+             now: datetime | None = None, kill_switch: bool = False, actor: str = ACTOR, writer=None) -> dict:
     """Genera (o regenera como versión nueva) el informe semanal de una empresa."""
     if kill_switch:
         return {"status": "skipped", "skip_reason": "interruptor global activado"}
@@ -313,6 +347,11 @@ def generate(db: Engine, tenant_id: str, metrics: MetricsClient | None, *, perio
             start = period_start - timedelta(days=period_start.weekday())
             end = start + timedelta(days=6)
         figures = compute_figures(conn, metrics, start, end, now)
+    # Resumen: plantilla siempre disponible; la IA (docs/08) solo la reemplaza si pasa todos los controles.
+    sentences = writer.report_summary(summary_facts(figures)) if writer is not None else None
+    figures["narrative"] = ({"sentences": sentences, "generated_by": writer.label} if sentences
+                            else {"sentences": headline(figures), "generated_by": "template"})
+    with tenant_transaction(db, tenant_id) as conn:
         body = canonical(figures)
         sha = hashlib.sha256(body.encode()).hexdigest()
         version = 1 + conn.execute(text("""

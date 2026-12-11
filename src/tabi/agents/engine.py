@@ -69,7 +69,7 @@ def _freshness_ok(freshness: dict, max_age_hours: float, now: datetime) -> dict:
 
 
 def run_collections(db: Engine, tenant_id: str, metrics: MetricsClient, *, trigger: str = "manual",
-                    kill_switch: bool = False, now: datetime | None = None) -> dict:
+                    kill_switch: bool = False, now: datetime | None = None, writer=None) -> dict:
     now = now or datetime.now(timezone.utc)
     actor = f"agent:{cobranzas.AGENT_CODE}@{cobranzas.AGENT_VERSION}"
 
@@ -127,6 +127,10 @@ def run_collections(db: Engine, tenant_id: str, metrics: MetricsClient, *, trigg
         # 4. Persistencia atómica
         with tenant_transaction(db, tenant_id) as conn:
             summary = _persist(conn, run_id, inst, params, candidates, freshness, as_of, now, actor)
+        created = summary.pop("_created")
+        # 5. Redacción con IA (docs/08), FUERA de la transacción: si falla, queda el texto de plantilla.
+        if writer is not None and created:
+            summary["actions_written_by_ai"] = _write_actions(db, tenant_id, writer, created, run_id, data_as_of=as_of)
         return {"run_id": run_id, "status": "succeeded", "as_of": as_of.isoformat(), **summary}
     except Exception as exc:  # noqa: BLE001 - toda falla queda registrada en la ejecución
         error = str(exc) if isinstance(exc, MetricsUnavailable) else type(exc).__name__
@@ -227,6 +231,7 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
     room = max(params["top_n_actions_per_run"] - open_for_owner, 0)
     needing_action.sort(key=lambda x: -x[0].priority_score)
     proposed = 0
+    created: list = []
     autonomy = min(inst["autonomy_level"], inst["max_autonomy"])
     for c, severity, finding_id, proposal, cycle in needing_action[:room]:
         template = proposal["action_template"]
@@ -252,6 +257,7 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
             continue
         action_id = str(action_id)
         proposed += 1
+        created.append((action_id, c, template))
         conn.execute(text("""
             INSERT INTO tabi.action_events (tenant_id, action_id, event_type, actor, occurred_at, data)
             VALUES (current_setting('app.tenant_id'), :a, 'action.proposed', :actor, :now, CAST(:d AS jsonb))
@@ -274,4 +280,55 @@ def _persist(conn: Connection, run_id: str, inst, params: dict, candidates, fres
     summary = {"findings_new": new, "findings_updated": updated, "actions_proposed": proposed,
                "freshness": freshness["status"], "rules": sorted({c.rule_id for c in candidates})}
     _audit(conn, actor, "agent_run.completed", "agent_run", run_id, summary, run_id)
-    return summary
+    return {**summary, "_created": created}
+
+
+def action_facts(c, template: str, as_of: date) -> dict:
+    """Hechos de una acción para la IA: lista blanca por regla, SIN nombres, códigos, correos ni vendedores."""
+    p = c.payload
+    base = {"regla": c.rule_id, "severidad": c.severity, "plantilla_accion": template, "fecha_datos": as_of.isoformat(),
+            "evidencias": [e["evidence_id"] for e in c.evidence][:20]}
+    if c.rule_id == "COB-R1":
+        base.update({"saldo_vencido": cobranzas.clp(p["overdue_amount"]), "documentos_vencidos": p["documents"],
+                     "max_dias_atraso": p["max_days_overdue"], "peor_tramo": p["worst_bucket"],
+                     "factor_deterioro": p["deterioration_factor"], "umbral_regla": cobranzas.clp(p["threshold"])})
+    elif c.rule_id == "COB-R2":
+        base.update({"atraso_promedio_anterior_dias": c.expected_value, "atraso_promedio_actual_dias": c.observed_value,
+                     "documentos_pagados_ventana": p.get("docs_paid_current_window"),
+                     "saldo_vencido": cobranzas.clp(p.get("overdue_amount_now") or 0)})
+    elif c.rule_id == "COB-R3":
+        base.update({"porcentaje_vencido": c.observed_value, "umbral_porcentaje": c.expected_value,
+                     "saldo_vencido_empresa": cobranzas.clp(p["totals"]["overdue_amount"])})
+    return base
+
+
+def _write_actions(db: Engine, tenant_id: str, writer, created, run_id: str, data_as_of: date) -> int:
+    n = 0
+    for action_id, c, template in created:
+        res = writer.action_text(action_facts(c, template, data_as_of),
+                                 c.payload.get("customer_name") if c.entity_type == "CUSTOMER" else None, run_id)
+        if res is None:
+            continue
+        causes = "\n".join(f"- ({'hipótesis' if x['type'] == 'hipotesis' else 'evidencia'}) {x['text']}"
+                           for x in res["possible_causes"])
+        description = (res["justification"] + (f"\n\nPosibles causas:\n{causes}" if causes else "")
+                       + f"\n\nConfianza: {res['confidence']}. Texto redactado con IA ({res['generated_by']}); "
+                         "las cifras las calculó TABI.")
+        with tenant_transaction(db, tenant_id) as conn:
+            done = conn.execute(text("""
+                UPDATE tabi.actions
+                   SET payload = payload || jsonb_build_object('template_text', jsonb_build_object(
+                                 'title', payload->'title', 'description', payload->'description'))
+                                 || CAST(:p AS jsonb),
+                       version = version + 1, updated_at = clock_timestamp()
+                 WHERE action_id = :a AND status IN ('PROPOSED', 'APPROVED') AND external_task_id IS NULL
+                   AND payload->>'generated_by' = 'template'
+            """), {"a": action_id, "p": canonical({
+                "title": res["title"][:150], "description": description[:4000], "generated_by": res["generated_by"],
+                "ai": {"confidence": res["confidence"],
+                                               "possible_causes": res["possible_causes"]}})}).rowcount
+            if done:
+                _audit(conn, res["generated_by"], "action.text_written", "action", action_id,
+                       {"generated_by": res["generated_by"], "confidence": res["confidence"]}, run_id)
+                n += 1
+    return n

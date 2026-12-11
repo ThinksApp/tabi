@@ -58,6 +58,10 @@ services:
       # Empresas con ejecución programada: "tenant=token,...". Vacío = el worker no ejecuta agentes.
       TABI_SM360_TOKENS: ${TABI_SM360_TOKENS:-}
       TABI_TENANTS: ${TABI_TENANTS:-}
+      # Pasarela de IA (docs/08): solo el worker tiene la llave de OpenAI. Apagada por defecto.
+      TABI_AI_ENABLED: ${TABI_AI_ENABLED:-off}
+      TABI_AI_MODEL: ${TABI_AI_MODEL:-gpt-6.1-terra}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
       db: { condition: service_healthy }
     restart: unless-stopped

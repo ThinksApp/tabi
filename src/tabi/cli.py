@@ -22,6 +22,7 @@ from sqlalchemy import text
 from tabi.agents import cobranzas
 from tabi.agents.engine import run_collections
 from tabi.agents.verifier import run_verifications
+from tabi.ai.writer import writer_from_settings
 from tabi.reports import weekly
 from tabi.agents.metrics_client import MetricsClient, http_fetch
 from tabi.config import get_settings
@@ -77,7 +78,8 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit("--simulate-now solo se permite en empresas demo-*")
         token = settings.sm360_token_map().get(tenant) or sys.exit(f"Sin token de SM360 para {tenant}")
         result = run_collections(engine, tenant, MetricsClient(http_fetch(settings.sm360_url, token)),
-                                 trigger="manual", kill_switch=settings.kill_switch_on, now=a.simulate_now)
+                                 trigger="manual", kill_switch=settings.kill_switch_on, now=a.simulate_now,
+                                 writer=writer_from_settings(engine, tenant, settings))
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif a.cmd == "verify":
         if a.simulate_now and not tenant.startswith("demo-"):
@@ -90,7 +92,8 @@ def main(argv: list[str] | None = None) -> None:
         token = settings.sm360_token_map().get(tenant)
         metrics = MetricsClient(http_fetch(settings.sm360_url, token)) if token else None
         result = weekly.generate(engine, tenant, metrics, period_start=a.period,
-                                 kill_switch=settings.kill_switch_on, actor="human:tabi-admin")
+                                 kill_switch=settings.kill_switch_on, actor="human:tabi-admin",
+                                 writer=writer_from_settings(engine, tenant, settings))
         if a.out and result["status"] == "succeeded":
             with tenant_transaction(engine, tenant) as conn:
                 body = conn.execute(text("SELECT html FROM tabi.reports WHERE report_id = :r"),

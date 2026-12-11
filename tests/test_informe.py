@@ -195,3 +195,29 @@ def test_runtime_no_puede_alterar_un_informe(engines, datos):
     from sqlalchemy.exc import ProgrammingError
     with pytest.raises(ProgrammingError), tenant_transaction(engines["tabi_runtime"], T) as conn:
         conn.execute(text("UPDATE tabi.reports SET html = 'x'"))
+
+
+def test_resumen_con_ia_o_plantilla(engines, datos):
+    from tabi.ai.provider import Completion
+    from tabi.ai.writer import AIConfig, AIWriter
+
+    class Fijo:
+        name, model = "fake", "gpt-6-luna"
+
+        def __init__(self, frases):
+            self.frases, self.vistos = frases, []
+
+        def complete(self, system, user, schema_name, schema, max_output_tokens):
+            self.vistos.append(user)
+            return Completion({"resumen": self.frases}, 800, 120, 9)
+
+    bueno = Fijo(["El impacto verificado de la semana fue $800.000.", "Quedan 4 hallazgos abiertos."])
+    r = _gen(engines, writer=AIWriter(engines["tabi_runtime"], T, bueno, AIConfig(enabled=True)))
+    rep = _report(engines, r["report_id"])
+    assert rep["figures"]["narrative"] == {"sentences": bueno.frases, "generated_by": "llm:gpt-6-luna"}
+    assert "Resumen redactado con IA" in rep["html"] and "$800.000" in rep["html"]
+    assert "Uno" not in bueno.vistos[0] and "ana@demo.invalid" not in bueno.vistos[0]   # sin clientes ni personas
+    malo = Fijo(["Se recuperaron $5.000.000 gracias a TABI."])
+    r = _gen(engines, writer=AIWriter(engines["tabi_runtime"], T, malo, AIConfig(enabled=True)))
+    nar = _report(engines, r["report_id"])["figures"]["narrative"]
+    assert nar["generated_by"] == "template" and nar["sentences"][0].startswith("Impacto verificado de la semana")

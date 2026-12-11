@@ -3,6 +3,7 @@
 Los datos llegan por la Metrics API real de SM360 (TestClient), igual que en producción.
 """
 
+import json
 from datetime import date, datetime, timezone
 
 import pytest
@@ -289,3 +290,37 @@ def test_verificacion_persistente_abre_un_segundo_ciclo_de_accion(engines, entor
         assert len(acciones) == 2
     keys = {a["action_key"] for a in acciones}
     assert action_key(str(f["finding_id"]), f["action_template"], 2) in keys
+
+
+def test_accion_nueva_se_redacta_con_ia_y_conserva_la_plantilla(engines, entorno):
+    """docs/08: la acción se crea con plantilla y, fuera de la transacción, la IA reescribe el texto."""
+    from tabi.ai.provider import Completion
+    from tabi.ai.writer import AIConfig, AIWriter
+
+    class Eco:
+        """Proveedor simulado que redacta solo con cifras de los hechos recibidos."""
+        name, model = "fake", "gpt-6-luna"
+
+        def complete(self, system, user, schema_name, schema, max_output_tokens):
+            facts = json.loads(user.split("<hechos>\n")[1].split("\n</hechos>")[0])
+            return Completion({"titulo": f"Gestionar {facts.get('cliente', 'cartera')}: {facts['saldo_vencido']}",
+                               "justificacion": f"Hay {facts['documentos_vencidos']} documentos vencidos.",
+                               "posibles_causas": [{"texto": "Posible disputa comercial.", "tipo": "hipotesis",
+                                                    "evidencia_ref": None}], "confianza": "media"}, 900, 150, 10)
+
+    with engines["tabi_admin"].begin() as conn:
+        f = conn.execute(text("""
+            SELECT finding_id, entity_id FROM tabi.findings WHERE tenant_id = :t AND rule_id = 'COB-R1'
+               AND status = 'OPEN' ORDER BY priority_score DESC LIMIT 1
+        """), {"t": T}).mappings().one()
+        conn.execute(text("UPDATE tabi.findings SET status = 'DISMISSED', close_reason = 'prueba IA', closed_at = :n, "
+                          "closed_by = 'prueba' WHERE finding_id = :f"), {"f": f["finding_id"], "n": NOW})
+    writer = AIWriter(engines["tabi_runtime"], T, Eco(), AIConfig(enabled=True))
+    r = _run(engines, entorno, writer=writer)
+    assert r["actions_written_by_ai"] >= 1
+    nueva = [a for a in _actions(engines) if a["entity_id"] == f["entity_id"] and a["finding_id"] != f["finding_id"]]
+    assert len(nueva) == 1
+    p = nueva[0]["payload"]
+    assert p["generated_by"] == "llm:gpt-6-luna" and nueva[0]["version"] == 2
+    assert p["title"].startswith("Gestionar ") and "CLIENTE_" not in p["title"]
+    assert p["template_text"]["title"].startswith("Cobranza ") and "redactado con IA" in p["description"]

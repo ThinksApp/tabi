@@ -1,6 +1,12 @@
 # Pasarela de IA (Fase 3c) — diseño
 
-**Estado:** propuesta para aprobación de Francisco (2026-12-11). No hay código todavía.
+**Estado:** aprobado por Francisco el 2026-12-11 (`gpt-6.1-terra`, tope de USD 10 al mes por empresa). Implementado y con 151/151 pruebas pasando, todas con un proveedor simulado. Pendiente: desplegar con la IA **apagada** (migración 0007) y hacer la prueba real única con autorización.
+
+**Implementación:**
+- **Código:** `src/tabi/ai/` (`provider.py`, `guard.py`, `writer.py`) y la migración 0007 (índice de `llm_calls`).
+- **Acciones:** el motor crea la acción con la plantilla y, después del commit, la IA reescribe el título y la descripción. El texto original queda en `payload.template_text`, `payload.generated_by` cambia a `llm:…` y la versión sube en 1. Solo se reescribe si la acción aún no llegó a ThinksFlow (`external_task_id` vacío).
+- **Informe:** `figures.narrative` guarda `{sentences, generated_by}`, que entra en la huella de las cifras, y el HTML indica si el resumen lo redactó la IA.
+- **Configuración:** `TABI_AI_ENABLED` (por defecto `off`), `TABI_AI_MODEL` y `OPENAI_API_KEY`, solo en el worker.
 
 ## 1. Objetivo y límites
 La IA **solo redacta**, sobre hechos que TABI ya calculó. Nunca calcula cifras, no tiene herramientas, no decide acciones ni aprobaciones, y no ve datos personales. Si falla, se agota el presupuesto o se activa el interruptor, TABI sigue funcionando igual con las plantillas actuales (ADR-007).

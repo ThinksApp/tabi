@@ -14,6 +14,7 @@ from tabi.agents.metrics_client import MetricsClient, http_fetch
 from tabi.agents.overdue import mark_overdue
 from tabi.agents.schedule import has_queued, is_due
 from tabi.agents.verifier import run_verifications
+from tabi.ai.writer import writer_from_settings
 from tabi.reports import weekly
 from tabi.config import get_settings
 from tabi.db import make_engine, tenant_transaction
@@ -41,7 +42,8 @@ def tick(engine, settings) -> None:
                 due = not queued and is_due(conn, cobranzas.AGENT_CODE)
             if queued or due:
                 result = run_collections(engine, tenant_id, MetricsClient(http_fetch(settings.sm360_url, token)),
-                                         trigger="schedule", kill_switch=settings.kill_switch_on)
+                                         trigger="schedule", kill_switch=settings.kill_switch_on,
+                                         writer=writer_from_settings(engine, tenant_id, settings))
                 log.info("ejecución %s: %s", tenant_id, {k: result.get(k) for k in
                          ("status", "findings_new", "findings_updated", "actions_proposed", "skip_reason", "error")})
         except Exception:  # noqa: BLE001
@@ -70,7 +72,8 @@ def tick(engine, settings) -> None:
             if due:
                 token = tokens.get(tenant_id)
                 metrics = MetricsClient(http_fetch(settings.sm360_url, token)) if token else None
-                log.info("informe semanal %s: %s", tenant_id, weekly.generate(engine, tenant_id, metrics))
+                log.info("informe semanal %s: %s", tenant_id, weekly.generate(
+                    engine, tenant_id, metrics, writer=writer_from_settings(engine, tenant_id, settings)))
         except Exception:  # noqa: BLE001
             log.exception("error al generar el informe de la empresa %s", tenant_id)
 
