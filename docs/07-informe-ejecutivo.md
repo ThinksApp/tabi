@@ -1,6 +1,6 @@
 # Informe ejecutivo (Fase 3b) — diseño
 
-**Estado:** aprobado por Francisco el 2026-12-11, con la opción A (ThinksFlow). Implementado y con 133/133 pruebas pasando. Pendiente: desplegar la migración 0006 y dar el permiso `reports.read` a la llave de ThinksFlow.
+**Estado:** aprobado por Francisco el 2026-12-11, con la opción A (ThinksFlow). Implementado y con 133/133 pruebas pasando. Desplegado el 2026-12-11: migración 0006 aplicada, con respaldo previo en B2, y permiso `reports.read` agregado a `tk_8mny5ikdd5i0`. El worker generó el primer informe de `demo-cl` (semana del 30-11 al 06-12, versión 1).
 
 **Implementación:**
 - **Código:** `src/tabi/reports/weekly.py` y la migración 0006 (`tabi.reports`, con RLS; el worker solo puede insertar y la API solo puede leer).
