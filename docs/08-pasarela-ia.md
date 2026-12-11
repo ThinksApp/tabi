@@ -1,6 +1,11 @@
 # Pasarela de IA (Fase 3c) — diseño
 
-**Estado:** aprobado por Francisco el 2026-12-11 (`gpt-6.1-terra`, tope de USD 10 al mes por empresa). Implementado y con 151/151 pruebas pasando, todas con un proveedor simulado. Desplegado el 2026-12-11 con la IA **apagada** (migración 0007 aplicada, respaldo previo en B2). Pendiente: cargar `OPENAI_API_KEY` y hacer la prueba real única, con autorización.
+**Estado:** aprobado por Francisco el 2026-12-11 (`gpt-6.1-terra`, tope de USD 10 al mes por empresa). Implementado y con 151/151 pruebas pasando, todas con un proveedor simulado. Desplegado el 2026-12-11 con la IA **apagada** (migración 0007 aplicada, respaldo previo en B2). Llave cargada solo en el worker (IA sigue apagada por defecto).
+
+**Prueba real (2026-12-11, autorizada por Francisco):** informe de demo-cl, semana 2026-11-30.
+- Intento 1 (versión 2): dos llamadas con `error` y costo 0; la cuenta aún no tenía crédito cargado. Se usó la plantilla, como corresponde.
+- Intento 2 (versión 3), tras cargar crédito: `ok`, 455 tokens de entrada y 226 de salida, USD 0,001585, 4,4 s. Las 4 frases pasaron el control de cifras y coinciden con las cifras del informe (2 críticos, 1 alta, 17 abiertos, 8 esperando decisión, $141.190.000 potencial). No se envió ningún nombre.
+- Pendiente: encender la IA de forma permanente (`TABI_AI_ENABLED=on`), con autorización aparte.
 
 **Implementación:**
 - **Código:** `src/tabi/ai/` (`provider.py`, `guard.py`, `writer.py`) y la migración 0007 (índice de `llm_calls`).
