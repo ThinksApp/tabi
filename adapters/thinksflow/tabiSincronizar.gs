@@ -19,7 +19,7 @@
  */
 
 var TABI_ADAPTADOR = Object.freeze({
-  version: '0.1.0',
+  version: '0.2.0',
   hoja: 'TABI_Acciones',
   baseUrlPredeterminada: 'https://tabi.thinksapp.cl',
   limiteFeed: 50,
@@ -47,6 +47,8 @@ function onOpen() {
     .addSeparator()
     .addItem('Aprobar acción seleccionada', 'tabiAprobarSeleccionada')
     .addItem('Rechazar acción seleccionada', 'tabiRechazarSeleccionada')
+    .addSeparator()
+    .addItem('Ver informe semanal', 'tabiVerInforme')
     .addSeparator()
     .addItem('Configurar llave de integración', 'tabiConfigurarLlave')
     .addItem('Elegir proyecto destino', 'tabiElegirProyecto')
@@ -528,6 +530,60 @@ function tabiHoy_() {
 function tabiFecha_(iso) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : '';
+}
+
+/* ------------------------------------------------------------------ */
+/* Informe ejecutivo semanal (TABI docs/07). Solo lectura.             */
+/* ------------------------------------------------------------------ */
+var TABI_HOJA_INFORME = 'TABI_Informe';
+
+function tabiVerInforme() {
+  var r = tabiPedir_('GET', '/v1/tf/reports/latest?include_html=true', null, null);
+  if (r.codigo === 404) { tabiAvisar_('TABI aún no ha generado informes para esta empresa.'); return; }
+  if (r.codigo === 401) { tabiAvisar_('TABI rechazó la llave para el informe. Probablemente le falta el permiso "reports.read": pídalo al administrador de TABI.'); return; }
+  if (r.codigo !== 200) throw new Error('TABI respondió ' + r.codigo + ': ' + r.texto.slice(0, 300));
+  var inf = JSON.parse(r.texto);
+  tabiEscribirInforme_(inf);
+  var html = HtmlService.createHtmlOutput(inf.html).setWidth(1000).setHeight(700);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Informe semanal TABI · ' + inf.period_start + ' al ' + inf.period_end);
+}
+
+function tabiEscribirInforme_(inf) {
+  var libro = SpreadsheetApp.getActiveSpreadsheet();
+  var hoja = libro.getSheetByName(TABI_HOJA_INFORME) || libro.insertSheet(TABI_HOJA_INFORME);
+  hoja.clear();
+  var f = inf.figures, pf = f.portfolio || {}, v = f.verified, fi = f.findings, a = f.actions;
+  var filas = [
+    ['Informe semanal TABI', f.tenant.name],
+    ['Semana', inf.period_start + ' al ' + inf.period_end],
+    ['Versión', inf.version + ' · generado ' + inf.generated_at],
+    ['Datos de cartera confiables', inf.data_reliable ? 'Sí' : 'No (' + (pf.reason || '') + ')'],
+    ['', ''],
+    ['Impacto verificado de la semana', v.period_impact],
+    ['Impacto verificado acumulado', v.cumulative_impact],
+    ['Saldo vencido al cierre', pf.available ? pf.overdue_amount : '—'],
+    ['Variación semanal del saldo vencido (%)', pf.available && pf.overdue_change_pct !== null ? pf.overdue_change_pct : '—'],
+    ['% vencido de la cartera', pf.available ? pf.overdue_pct : '—'],
+    ['Hallazgos abiertos', fi.open_total],
+    ['Hallazgos nuevos / cerrados en la semana', fi.new_in_period + ' / ' + fi.closed_in_period],
+    ['Saldo en juego (potencial, no comprobado)', fi.potential_impact_open],
+    ['Acciones esperando decisión', a.awaiting_decision],
+    ['Acciones en curso', a.in_course],
+    ['Acciones vencidas', a.overdue],
+    ['Acciones ejecutadas / rechazadas en la semana', a.executed_in_period + ' / ' + a.rejected_in_period],
+    ['Huella de las cifras (SHA-256)', inf.figures_sha256]
+  ];
+  hoja.getRange(1, 1, filas.length, 2).setValues(filas);
+  hoja.getRange(1, 1, 1, 2).setFontWeight('bold');
+  hoja.getRange(6, 2, 3, 1).setNumberFormat('$#,##0');
+  hoja.getRange(13, 2).setNumberFormat('$#,##0');
+  var fila = filas.length + 2;
+  var vencidas = a.overdue_list.map(function (x) { return [x.owner, x.title || '', x.entity, x.due_date, x.days_late, x.task_id || '']; });
+  hoja.getRange(fila, 1).setValue('Acciones vencidas').setFontWeight('bold');
+  var cab = [['Responsable', 'Acción', 'Cliente', 'Compromiso', 'Días de atraso', 'Tarea']];
+  hoja.getRange(fila + 1, 1, 1, 6).setValues(cab).setFontWeight('bold');
+  if (vencidas.length) hoja.getRange(fila + 2, 1, vencidas.length, 6).setValues(vencidas);
+  hoja.autoResizeColumns(1, 6);
 }
 
 function tabiAvisar_(texto) {

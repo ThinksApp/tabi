@@ -341,3 +341,27 @@ def test_tenant_list_une_configuracion_y_tokens(monkeypatch):
     from tabi.config import Settings
     s = Settings(database_url="postgresql://x", sm360_tokens="b=tok1, a=tok2", tenants="demo-cl, b ,")
     assert s.tenant_list() == ["a", "b", "demo-cl"]
+
+
+def test_informe_semanal_requiere_permiso_y_respeta_la_empresa(engines, api):
+    """docs/07 opción A: el adaptador trae el último informe con una llave con permiso reports.read."""
+    from tabi.reports import weekly
+    ruta = "/v1/tf/reports/latest"
+    assert call(api, "GET", ruta).status_code == 401                 # la llave de TF aún no tiene el permiso
+    with engines["tabi_admin"].begin() as conn:
+        conn.execute(text("UPDATE tabi.integration_keys SET scopes = scopes || ARRAY['reports.read'] "
+                          "WHERE key_id IN (:a, :b)"), {"a": api["keys"]["tf"][0], "b": api["keys"]["tf_otra"][0]})
+    assert call(api, "GET", ruta).status_code == 404                 # todavía no hay informes
+    r = weekly.generate(engines["tabi_runtime"], T, None)
+    assert r["status"] == "succeeded"
+    resp = call(api, "GET", ruta + "?include_html=true")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["report_id"] == r["report_id"] and body["figures"]["tenant"]["id"] == T
+    assert body["data_reliable"] is False and "<!DOCTYPE html>" in body["html"]
+    assert "html" not in call(api, "GET", ruta).json()
+    # La otra empresa puede tener su propio informe (el worker lo genera desde el lunes 08:00), nunca el ajeno.
+    otra = call(api, "GET", ruta, "tf_otra")
+    assert otra.status_code in (200, 404)
+    if otra.status_code == 200:
+        assert otra.json()["figures"]["tenant"]["id"] == OTRA and otra.json()["report_id"] != r["report_id"]

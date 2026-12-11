@@ -243,3 +243,26 @@ async def _run(request: Request, body: bytes, caller: Caller, handler):
     from starlette.concurrency import run_in_threadpool
     return await run_in_threadpool(idempotent, request, body, caller, handler)
 
+
+
+# ---------------------------------------------------------------- informe
+@router.get("/reports/latest")
+def latest_report(include_html: bool = False, caller: Caller = Depends(signed("reports.read"))) -> dict:
+    """Último informe semanal de la empresa de la llave (docs/07). Solo lectura."""
+    with tenant_transaction(engine(), caller.tenant_id) as conn:
+        r = conn.execute(text("""
+            SELECT report_id, period_start, period_end, version, data_as_of, data_reliable, figures,
+                   figures_sha256, generated_at, html
+              FROM tabi.reports WHERE kind = 'WEEKLY'
+             ORDER BY period_start DESC, version DESC LIMIT 1
+        """)).mappings().first()
+    if r is None:
+        raise HTTPException(status_code=404, detail="aún no hay informes")
+    out = {"report_id": str(r["report_id"]), "period_start": r["period_start"].isoformat(),
+           "period_end": r["period_end"].isoformat(), "version": r["version"],
+           "data_as_of": r["data_as_of"].isoformat() if r["data_as_of"] else None,
+           "data_reliable": r["data_reliable"], "generated_at": r["generated_at"].isoformat(),
+           "figures_sha256": r["figures_sha256"], "figures": r["figures"]}
+    if include_html:
+        out["html"] = r["html"]
+    return out

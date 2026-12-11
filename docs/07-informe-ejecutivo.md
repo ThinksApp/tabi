@@ -1,6 +1,16 @@
 # Informe ejecutivo (Fase 3b) — diseño
 
-**Estado:** propuesta para aprobación de Francisco (2026-12-11). No hay código todavía.
+**Estado:** aprobado por Francisco el 2026-12-11, con la opción A (ThinksFlow). Implementado y con 133/133 pruebas pasando. Pendiente: desplegar la migración 0006 y dar el permiso `reports.read` a la llave de ThinksFlow.
+
+**Implementación:**
+- **Código:** `src/tabi/reports/weekly.py` y la migración 0006 (`tabi.reports`, con RLS; el worker solo puede insertar y la API solo puede leer).
+- **Endpoint:** `GET /v1/tf/reports/latest[?include_html=true]`.
+- **Comandos:**
+  - `tabi-admin report --tenant X [--period AAAA-MM-DD] [--out archivo.html]`;
+  - `tabi-admin add-scope --key-id tk_… --scope reports.read`.
+- **Adaptador TF v0.2.0:** menú **TABI → Ver informe semanal**. Escribe las cifras en la hoja `TABI_Informe` y abre el HTML en una ventana.
+- **Si el worker estuvo detenido el lunes,** genera el informe apenas vuelva, durante esa misma semana.
+- **Sin token de SM360 programado** (por ejemplo, `demo-cl`), el informe se genera igual, pero con la cartera marcada "no disponible".
 
 ## 1. Objetivo
 Un resumen **semanal por empresa** para la gerencia. Responde cuatro preguntas:

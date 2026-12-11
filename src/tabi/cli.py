@@ -15,13 +15,14 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import text
 
 from tabi.agents import cobranzas
 from tabi.agents.engine import run_collections
 from tabi.agents.verifier import run_verifications
+from tabi.reports import weekly
 from tabi.agents.metrics_client import MetricsClient, http_fetch
 from tabi.config import get_settings
 from tabi.db import make_engine, tenant_transaction, validate_tenant_id
@@ -35,6 +36,12 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--simulate-now", type=datetime.fromisoformat)
     s = sub.add_parser("verify", help="programa y ejecuta las verificaciones vencidas (docs/06)")
     s.add_argument("--tenant", required=True); s.add_argument("--simulate-now", type=datetime.fromisoformat)
+    s = sub.add_parser("report", help="genera el informe semanal (docs/07); regenerar crea otra versión")
+    s.add_argument("--tenant", required=True); s.add_argument("--period", type=date.fromisoformat,
+                                                               help="cualquier día de la semana (lunes a domingo)")
+    s.add_argument("--out", help="guarda el HTML en este archivo")
+    s = sub.add_parser("add-scope", help="agrega un permiso a una llave de integración existente")
+    s.add_argument("--key-id", required=True); s.add_argument("--scope", required=True, choices=["reports.read"])
     s = sub.add_parser("findings"); s.add_argument("--tenant", required=True)
     s = sub.add_parser("create-integration-key"); s.add_argument("--tenant", required=True)
     s.add_argument("--client", required=True, choices=["thinksflow", "connector", "admin"])
@@ -42,7 +49,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("revoke-integration-key"); s.add_argument("--key-id", required=True)
     a = p.parse_args(argv)
 
-    if a.cmd in ("create-integration-key", "revoke-integration-key"):
+    if a.cmd in ("create-integration-key", "revoke-integration-key", "add-scope"):
         _integration_key(a)
         return
     tenant = validate_tenant_id(a.tenant)
@@ -79,6 +86,18 @@ def main(argv: list[str] | None = None) -> None:
         result = run_verifications(engine, tenant, MetricsClient(http_fetch(settings.sm360_url, token)),
                                    kill_switch=settings.kill_switch_on, now=a.simulate_now)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif a.cmd == "report":
+        token = settings.sm360_token_map().get(tenant)
+        metrics = MetricsClient(http_fetch(settings.sm360_url, token)) if token else None
+        result = weekly.generate(engine, tenant, metrics, period_start=a.period,
+                                 kill_switch=settings.kill_switch_on, actor="human:tabi-admin")
+        if a.out and result["status"] == "succeeded":
+            with tenant_transaction(engine, tenant) as conn:
+                body = conn.execute(text("SELECT html FROM tabi.reports WHERE report_id = :r"),
+                                    {"r": result["report_id"]}).scalar_one()
+            with open(a.out, "w", encoding="utf-8") as fh:
+                fh.write(body)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif a.cmd == "findings":
         with tenant_transaction(engine, tenant) as conn:
             rows = conn.execute(text("""
@@ -103,11 +122,20 @@ def _integration_key(a) -> None:
                 sys.exit("llave no encontrada")
             tenant, after = row.tenant_id, {"key_id": a.key_id, "status": "revoked"}
             action = "integration_key.revoked"
+        elif a.cmd == "add-scope":
+            row = conn.execute(text("""
+                UPDATE tabi.integration_keys SET scopes = ARRAY(SELECT DISTINCT unnest(scopes || ARRAY[:s]) ORDER BY 1)
+                 WHERE key_id = :k AND status = 'active' RETURNING tenant_id, scopes
+            """), {"k": a.key_id, "s": a.scope}).first()
+            if row is None:
+                sys.exit("llave activa no encontrada")
+            tenant, after = row.tenant_id, {"key_id": a.key_id, "scopes": list(row.scopes)}
+            action = "integration_key.scope_added"
         else:
             tenant = validate_tenant_id(a.tenant)
             scopes = sorted({x.strip() for x in a.scopes.split(",") if x.strip()})
-            if not scopes or not set(scopes) <= {"tf.actions", "admin"}:
-                sys.exit("scopes válidos: tf.actions, admin")
+            if not scopes or not set(scopes) <= {"tf.actions", "reports.read", "admin"}:
+                sys.exit("scopes válidos: tf.actions, reports.read, admin")
             master = get_settings().secrets_key or sys.exit("Falta TABI_SECRETS_KEY")
             key_id, secret = new_integration_secret()
             conn.execute(text("""
@@ -124,6 +152,8 @@ def _integration_key(a) -> None:
         print(f"key_id: {key_id}")
         print("secreto (se muestra una sola vez; guárdelo en las Script Properties de TF):")
         print(secret)
+    elif a.cmd == "add-scope":
+        print(f"llave {a.key_id}: permisos {after['scopes']}")
     else:
         print(f"llave {a.key_id} revocada")
 

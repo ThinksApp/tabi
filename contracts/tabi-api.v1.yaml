@@ -139,6 +139,15 @@ paths:
       summary: Detalle de una ejecución (tiempos, tokens, costo, errores)
       parameters: [ { name: run_id, in: path, required: true, schema: { type: string, format: uuid } } ]
       responses: { '200': { description: OK } }
+  /v1/tf/reports/latest:
+    get:
+      summary: Último informe ejecutivo semanal de la empresa de la llave (docs/07). Requiere el permiso reports.read
+      parameters:
+        - { name: include_html, in: query, schema: { type: boolean, default: false }, description: "Incluye el HTML autocontenido del informe" }
+      responses:
+        '200': { description: "report_id, period_start, period_end, version, data_as_of, data_reliable, generated_at, figures_sha256, figures (tabi.weekly_report.v1) y, si se pide, html" }
+        '401': { description: Firma inválida o la llave no tiene el permiso reports.read }
+        '404': { description: Aún no hay informes para la empresa }
 components:
   securitySchemes:
     tabiHmac:
