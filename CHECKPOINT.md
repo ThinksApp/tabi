@@ -80,6 +80,8 @@ Actualizado el 2026-12-11.
 VM `tabi-prod-01` en Vultr Santiago (64.176.30.94), plan vhf-2c-2gb (≈ USD 22/mes con respaldos diarios). Endurecida y con Docker; db, api y worker activos; Caddy detenido. 35/35 pruebas en verde con PostgreSQL 16. Detalle y operación: `docs/04-servidor-produccion.md`.
 
 ## Próximo paso
+**DESARROLLO EN PAUSA desde el 2026-12-11**, por decisión de Francisco: el foco pasa a un diagnóstico comercial de ThinksApp (0 ventas de ThinksFlow, SM360 y Control Pyme). Los productos ya no apuntan solo a empresas con SAP B1; para TABI, evaluar una entrada genérica (Excel de cuentas por cobrar) cuando se retome. La VM y el respaldo diario siguen funcionando; la IA sigue apagada.
+
 1. ~~DNS y HTTPS~~, ~~respaldo cifrado~~, ~~Fases 2b–2d~~ y ~~Fase 3 (3a, 3b, 3c)~~: hechos (ver secciones abajo).
 2. **Fase 4:** plan de pruebas propuesto en `docs/09-plan-pruebas.md`, pendiente de aprobación de Francisco. Requiere autorizaciones aparte: VM temporal, 20 llamadas reales a OpenAI (≤ USD 0,50) y comprobaciones contra producción.
 3. Encender la IA (`TABI_AI_ENABLED=on`): solo con autorización; Francisco dijo "todavía no" el 2026-12-11.
